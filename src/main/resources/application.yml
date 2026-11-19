@@ -46,3 +46,7 @@ fleetflow:
   platform-admin:
     email: ${PLATFORM_ADMIN_EMAIL:}
     password: ${PLATFORM_ADMIN_PASSWORD:}
+  password-reset:
+    ttl: 30m
+    # %s is replaced by the one-time token. Point this at your front-end reset page.
+    link-template: ${PASSWORD_RESET_LINK_TEMPLATE:http://localhost:3000/reset-password?token=%s}

@@ -17,6 +17,8 @@ public class AppUser extends BaseEntity {
     @Enumerated(EnumType.STRING) @Column(nullable = false) private UserStatus status = UserStatus.ACTIVE;
     @Column(nullable = false) private boolean platformAdmin;
     @Column(nullable = false) private Instant createdAt = Instant.now();
+    /** Access tokens issued before this instant are rejected (set on password change/reset). */
+    private Instant passwordChangedAt;
 
     protected AppUser() {}
     public AppUser(String email, String name, String passwordHash, boolean platformAdmin) {
@@ -29,4 +31,10 @@ public class AppUser extends BaseEntity {
     public UserStatus getStatus() { return status; }
     public void setStatus(UserStatus status) { this.status = status; }
     public boolean isPlatformAdmin() { return platformAdmin; }
+    public Instant getPasswordChangedAt() { return passwordChangedAt; }
+
+    public void changePassword(String newPasswordHash) {
+        this.passwordHash = newPasswordHash;
+        this.passwordChangedAt = Instant.now();
+    }
 }
