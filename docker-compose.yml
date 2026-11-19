@@ -1,0 +1,30 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: fleetflow
+      POSTGRES_USER: fleetflow
+      POSTGRES_PASSWORD: fleetflow
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fleetflow"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/fleetflow
+      DB_USER: fleetflow
+      DB_PASSWORD: fleetflow
+      FLEETFLOW_JWT_SECRET: change-me-to-a-long-random-secret-of-32+bytes
+      PLATFORM_ADMIN_EMAIL: platform@fleetflow.local
+      PLATFORM_ADMIN_PASSWORD: change-this-platform-password
+    ports: ["8080:8080"]
+
+volumes:
+  pgdata:
