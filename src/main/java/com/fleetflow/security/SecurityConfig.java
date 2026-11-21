@@ -1,5 +1,7 @@
 package com.fleetflow.security;
 
+import com.fleetflow.identity.AppUserRepository;
+import com.fleetflow.identity.AuthSessionRepository;
 import com.fleetflow.identity.MembershipRepository;
 import com.fleetflow.identity.TenantRepository;
 import java.util.HashSet;
@@ -25,7 +27,6 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
-import com.fleetflow.identity.AppUserRepository;
 
 @Configuration
 @EnableMethodSecurity
@@ -46,18 +47,19 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http,AppUserRepository users,TenantRepository tenants,
-                                            MembershipRepository memberships) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, AppUserRepository users, TenantRepository tenants,
+                                            MembershipRepository memberships, AuthSessionRepository sessions) throws Exception {
         http.csrf(AbstractHttpConfigurer::disable) // stateless bearer-token API
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a -> a
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/register-company", "/api/v1/auth/login",
                         "/api/v1/invitations/accept", "/api/v1/invitations/decline",
-                    "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password").permitAll()
+                        "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password",
+                        "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
                 .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
                 .anyRequest().authenticated())
             .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(this::convert)))
-            .addFilterAfter(new TenantAccessFilter(users,tenants, memberships), BearerTokenAuthenticationFilter.class);
+            .addFilterAfter(new TenantAccessFilter(users, tenants, memberships, sessions), BearerTokenAuthenticationFilter.class);
         return http.build();
     }
 

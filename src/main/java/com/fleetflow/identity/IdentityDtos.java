@@ -24,8 +24,14 @@ public final class IdentityDtos {
 
     public record SelectTenantRequest(@NotNull UUID tenantId) {}
 
-    public record LoginResponse(String accessToken, String tokenType, long expiresInSeconds, UUID tenantId,
-                                Role role, boolean platformAdmin, List<MemberOf> workspaces) {}
+    /** accessToken is short-lived; refreshToken is single-use and is replaced on every /auth/refresh. */
+    public record LoginResponse(String accessToken, String refreshToken, String tokenType, long expiresInSeconds,
+                                UUID tenantId, Role role, boolean platformAdmin, List<MemberOf> workspaces) {}
+
+    public record RefreshRequest(@NotBlank @Size(max = 200) String refreshToken) {}
+
+    /** refreshToken is optional: logout with only an (expired) access token is impossible, so send the refresh token. */
+    public record LogoutRequest(@Size(max = 200) String refreshToken) {}
 
     public record InviteRequest(@NotBlank @Email @Size(max = 254) String email, @NotNull Role role) {}
 

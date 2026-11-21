@@ -30,15 +30,16 @@ public class JwtService {
 
     public long ttlSeconds() { return props.accessTokenTtl().toSeconds(); }
 
-    /** tenantId/role are null for a token that has not selected a workspace yet. */
-    public String issue(UUID userId, UUID tenantId, Role role, boolean platformAdmin) {
+    /** tenantId/role are null for a token that has not selected a workspace yet. sessionId ties the token to a revocable session. */
+    public String issue(UUID userId, UUID tenantId, Role role, boolean platformAdmin, UUID sessionId) {
         Instant now = Instant.now();
         JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
                 .issuer(props.issuer())
                 .issuedAt(now)
                 .expiresAt(now.plus(props.accessTokenTtl()))
                 .subject(userId.toString())
-                .claim("platform", platformAdmin);
+                .claim("platform", platformAdmin)
+                .claim("sid", sessionId.toString());
         if (tenantId != null && role != null) {
             claims.claim("tenant", tenantId.toString()).claim("role", role.name());
         }

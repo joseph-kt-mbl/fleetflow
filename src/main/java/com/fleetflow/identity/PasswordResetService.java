@@ -26,11 +26,13 @@ public class PasswordResetService {
     private final MailService mail;
     private final AuditService audit;
     private final PasswordResetProperties props;
+    private final SessionService sessionService;
 
     public PasswordResetService(AppUserRepository users, PasswordResetTokenRepository tokens, PasswordEncoder encoder,
-                                MailService mail, AuditService audit, PasswordResetProperties props) {
+                                MailService mail, AuditService audit, PasswordResetProperties props,
+                                SessionService sessionService) {
         this.users = users; this.tokens = tokens; this.encoder = encoder;
-        this.mail = mail; this.audit = audit; this.props = props;
+        this.mail = mail; this.audit = audit; this.props = props; this.sessionService = sessionService;
     }
 
     static String hash(String token) {
@@ -77,6 +79,7 @@ public class PasswordResetService {
                 .orElseThrow(() -> new Errors.Conflict("The reset link is invalid or has expired"));
 
         user.changePassword(encoder.encode(newPassword));
+        sessionService.revokeAll(user.getId()); // every session, access token and refresh token dies
         tokens.findByUserIdAndUsedAtIsNull(user.getId()).forEach(PasswordResetToken::markUsed); // includes this one
         audit.record(null, user.getId(), "PASSWORD_RESET_COMPLETED", "User", user.getId(), null);
     }
