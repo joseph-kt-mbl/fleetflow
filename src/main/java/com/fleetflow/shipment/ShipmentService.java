@@ -12,7 +12,9 @@ import com.fleetflow.shipment.ShipmentDtos.ShipmentRequest;
 import com.fleetflow.shipment.ShipmentDtos.ShipmentResponse;
 import com.fleetflow.shipment.ShipmentDtos.ShipmentUpdate;
 import java.time.Instant;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
@@ -111,14 +113,20 @@ public class ShipmentService {
     }
 
     // ---------------- lifecycle commands ----------------
+    /** Only a draft (or a failed delivery that is being retried) can be submitted; an ASSIGNED shipment must keep its assignment. */
     @Transactional
-    public ShipmentResponse submit(CurrentUser me, UUID id) { return transition(me, id, ShipmentStatus.PENDING_DISPATCH, "Submitted for dispatch"); }
+    public ShipmentResponse submit(CurrentUser me, UUID id) {
+        return transitionFrom(me, id, EnumSet.of(ShipmentStatus.DRAFT, ShipmentStatus.DELIVERY_FAILED),
+                ShipmentStatus.PENDING_DISPATCH, "Submitted for dispatch");
+    }
 
     @Transactional
     public ShipmentResponse hold(CurrentUser me, UUID id, String reason) { return transition(me, id, ShipmentStatus.ON_HOLD, reason); }
 
     @Transactional
-    public ShipmentResponse release(CurrentUser me, UUID id) { return transition(me, id, ShipmentStatus.PENDING_DISPATCH, "Released from hold"); }
+    public ShipmentResponse release(CurrentUser me, UUID id) {
+        return transitionFrom(me, id, EnumSet.of(ShipmentStatus.ON_HOLD), ShipmentStatus.PENDING_DISPATCH, "Released from hold");
+    }
 
     /** Cancelling an assigned shipment also cancels its active assignment (dispatch listens to the event). */
     @Transactional
@@ -126,6 +134,17 @@ public class ShipmentService {
         ShipmentResponse r = transition(me, id, ShipmentStatus.CANCELLED, reason);
         audit.record(me.tenantId(), me.userId(), "SHIPMENT_CANCELLED", "Shipment", id, reason);
         return r;
+    }
+
+    /** Like {@link #transition} but also restricts the state the shipment must currently be in. */
+    private ShipmentResponse transitionFrom(CurrentUser me, UUID id, Set<ShipmentStatus> allowedFrom,
+                                            ShipmentStatus to, String note) {
+        Shipment s = requireForUpdate(me.tenantId(), id);
+        if (!allowedFrom.contains(s.getStatus())) {
+            throw new Errors.BusinessRule("A shipment in status " + s.getStatus() + " cannot be moved to " + to + " this way");
+        }
+        applyTransition(s, to, me.userId(), note);
+        return ShipmentResponse.from(s);
     }
 
     private ShipmentResponse transition(CurrentUser me, UUID id, ShipmentStatus to, String note) {
