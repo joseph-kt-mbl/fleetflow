@@ -1,4 +1,4 @@
-package com.fleetflow.audit;
+package com.fleetflow.common.audit;
 
 import com.fleetflow.common.BaseEntity;
 import jakarta.persistence.Column;

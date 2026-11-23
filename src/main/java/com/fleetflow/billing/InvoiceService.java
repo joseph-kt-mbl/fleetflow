@@ -1,6 +1,6 @@
 package com.fleetflow.billing;
 
-import com.fleetflow.audit.AuditService;
+import com.fleetflow.common.audit.AuditService;
 import com.fleetflow.billing.BillingDtos.CreateInvoiceRequest;
 import com.fleetflow.billing.BillingDtos.InvoiceResponse;
 import com.fleetflow.billing.BillingDtos.PaymentUpdateRequest;

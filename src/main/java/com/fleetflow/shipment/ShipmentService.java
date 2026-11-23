@@ -1,13 +1,16 @@
 package com.fleetflow.shipment;
 
-import com.fleetflow.audit.AuditService;
+import com.fleetflow.common.audit.AuditService;
 import com.fleetflow.common.Errors;
 import com.fleetflow.common.PageResponse;
 import com.fleetflow.common.SequenceService;
 import com.fleetflow.customer.Customer;
+import com.fleetflow.customer.CustomerAddress;
+import com.fleetflow.customer.CustomerAddressService;
 import com.fleetflow.customer.CustomerService;
 import com.fleetflow.security.CurrentUser;
 import com.fleetflow.security.Role;
+import com.fleetflow.shipment.ShipmentDtos.PlaceDto;
 import com.fleetflow.shipment.ShipmentDtos.ShipmentRequest;
 import com.fleetflow.shipment.ShipmentDtos.ShipmentResponse;
 import com.fleetflow.shipment.ShipmentDtos.ShipmentUpdate;
@@ -28,13 +31,15 @@ public class ShipmentService {
     private final ShipmentRepository shipments;
     private final ShipmentStatusHistoryRepository history;
     private final CustomerService customers;
+    private final CustomerAddressService addresses;
     private final SequenceService sequences;
     private final ApplicationEventPublisher events;
     private final AuditService audit;
 
     public ShipmentService(ShipmentRepository shipments, ShipmentStatusHistoryRepository history, CustomerService customers,
-                           SequenceService sequences, ApplicationEventPublisher events, AuditService audit) {
-        this.shipments = shipments; this.history = history; this.customers = customers;
+                           CustomerAddressService addresses, SequenceService sequences, ApplicationEventPublisher events,
+                           AuditService audit) {
+        this.shipments = shipments; this.history = history; this.customers = customers; this.addresses = addresses;
         this.sequences = sequences; this.events = events; this.audit = audit;
     }
 
@@ -44,9 +49,15 @@ public class ShipmentService {
         Customer c = customers.requireActive(me.tenantId(), r.customerId());
         checkDates(r.requestedPickupAt(), r.requestedDeliveryBy());
         String ref = "SHP-%06d".formatted(sequences.next(me.tenantId(), SequenceService.SHIPMENT));
+        if (r.pickup() == null && r.pickupAddressId() == null) {
+            throw new Errors.BusinessRule("Send pickup or pickupAddressId");
+        }
+        if (r.destination() == null && r.destinationAddressId() == null) {
+            throw new Errors.BusinessRule("Send destination or destinationAddressId");
+        }
         Shipment s = new Shipment(me.tenantId(), ref, c.getId(), me.userId());
-        s.setPickup(r.pickup().address(), r.pickup().city(), r.pickup().country());
-        s.setDestination(r.destination().address(), r.destination().city(), r.destination().country());
+        applyPickup(s, me.tenantId(), r.pickup(), r.pickupAddressId());
+        applyDestination(s, me.tenantId(), r.destination(), r.destinationAddressId());
         s.setCargoDescription(r.cargoDescription());
         s.setWeightKg(r.weightKg());
         s.setVolume(r.volume());
@@ -67,8 +78,10 @@ public class ShipmentService {
         if (!s.getStatus().isEditable()) {
             throw new Errors.BusinessRule("Shipment in status " + s.getStatus() + " can no longer be edited");
         }
-        if (r.pickup() != null) s.setPickup(r.pickup().address(), r.pickup().city(), r.pickup().country());
-        if (r.destination() != null) s.setDestination(r.destination().address(), r.destination().city(), r.destination().country());
+        if (r.pickup() != null || r.pickupAddressId() != null) applyPickup(s, me.tenantId(), r.pickup(), r.pickupAddressId());
+        if (r.destination() != null || r.destinationAddressId() != null) {
+            applyDestination(s, me.tenantId(), r.destination(), r.destinationAddressId());
+        }
         if (r.cargoDescription() != null) s.setCargoDescription(r.cargoDescription());
         if (r.weightKg() != null) s.setWeightKg(r.weightKg());
         if (r.volume() != null) s.setVolume(r.volume());
@@ -77,6 +90,35 @@ public class ShipmentService {
         checkDates(s.getRequestedPickupAt(), s.getRequestedDeliveryBy());
         audit.record(me.tenantId(), me.userId(), "SHIPMENT_UPDATED", "Shipment", s.getId(), s.getReference());
         return ShipmentResponse.from(s);
+    }
+
+    /** Pickup from a saved address (copied as a snapshot, link remembered) or from an explicit place (link cleared). */
+    private void applyPickup(Shipment s, UUID tenantId, PlaceDto place, UUID addressId) {
+        if (place != null && addressId != null) {
+            throw new Errors.BusinessRule("Send either pickup or pickupAddressId, not both");
+        }
+        if (addressId != null) {
+            CustomerAddress a = addresses.requireUsable(tenantId, s.getCustomerId(), addressId, true);
+            s.setPickup(a.getAddress(), a.getCity(), a.getCountry());
+            s.setPickupAddressId(a.getId());
+        } else {
+            s.setPickup(place.address(), place.city(), place.country());
+            s.setPickupAddressId(null);
+        }
+    }
+
+    private void applyDestination(Shipment s, UUID tenantId, PlaceDto place, UUID addressId) {
+        if (place != null && addressId != null) {
+            throw new Errors.BusinessRule("Send either destination or destinationAddressId, not both");
+        }
+        if (addressId != null) {
+            CustomerAddress a = addresses.requireUsable(tenantId, s.getCustomerId(), addressId, false);
+            s.setDestination(a.getAddress(), a.getCity(), a.getCountry());
+            s.setDestinationAddressId(a.getId());
+        } else {
+            s.setDestination(place.address(), place.city(), place.country());
+            s.setDestinationAddressId(null);
+        }
     }
 
     // ---------------- reads (customers only see their own shipments) ----------------

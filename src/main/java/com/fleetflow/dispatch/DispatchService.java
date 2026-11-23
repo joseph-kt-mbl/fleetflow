@@ -1,6 +1,6 @@
 package com.fleetflow.dispatch;
 
-import com.fleetflow.audit.AuditService;
+import com.fleetflow.common.audit.AuditService;
 import com.fleetflow.common.Errors;
 import com.fleetflow.common.PageResponse;
 import com.fleetflow.dispatch.DispatchDtos.AssignRequest;

@@ -19,9 +19,12 @@ public class Shipment extends BaseEntity {
     @Column(nullable = false) private String pickupAddress;
     @Column(nullable = false) private String pickupCity;
     @Column(nullable = false) private String pickupCountry;
+    /** Saved address this pickup was copied from (optional, logical link; the text above is the snapshot). */
+    private UUID pickupAddressId;
     @Column(nullable = false) private String destinationAddress;
     @Column(nullable = false) private String destinationCity;
     @Column(nullable = false) private String destinationCountry;
+    private UUID destinationAddressId;
     @Column(nullable = false) private String cargoDescription;
     private BigDecimal weightKg;
     private BigDecimal volume;
@@ -42,6 +45,10 @@ public class Shipment extends BaseEntity {
     public String getReference() { return reference; }
     public UUID getCustomerId() { return customerId; }
     public String getPickupAddress() { return pickupAddress; }
+    public UUID getPickupAddressId() { return pickupAddressId; }
+    public void setPickupAddressId(UUID v) { pickupAddressId = v; touch(); }
+    public UUID getDestinationAddressId() { return destinationAddressId; }
+    public void setDestinationAddressId(UUID v) { destinationAddressId = v; touch(); }
     public String getPickupCity() { return pickupCity; }
     public String getPickupCountry() { return pickupCountry; }
     public String getDestinationAddress() { return destinationAddress; }

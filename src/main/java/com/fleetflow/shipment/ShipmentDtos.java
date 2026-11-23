@@ -15,11 +15,17 @@ public final class ShipmentDtos {
     public record PlaceDto(@NotBlank @Size(max = 255) String address, @NotBlank @Size(max = 100) String city,
                            @NotBlank @Size(max = 100) String country) {}
 
-    /** submit=false keeps the shipment as DRAFT; default is to submit it for dispatch. */
+    /**
+     * For pickup and for destination send EITHER the place itself (pickup / destination) OR the id of one of the
+     * customer's saved addresses (pickupAddressId / destinationAddressId). A saved address is copied into the
+     * shipment as a snapshot. submit=false keeps the shipment as DRAFT; default is to submit it for dispatch.
+     */
     public record ShipmentRequest(
             @NotNull UUID customerId,
-            @NotNull @Valid PlaceDto pickup,
-            @NotNull @Valid PlaceDto destination,
+            @Valid PlaceDto pickup,
+            UUID pickupAddressId,
+            @Valid PlaceDto destination,
+            UUID destinationAddressId,
             @NotBlank @Size(max = 1000) String cargoDescription,
             @Positive BigDecimal weightKg,
             @Positive BigDecimal volume,
@@ -27,9 +33,12 @@ public final class ShipmentDtos {
             @NotNull Instant requestedDeliveryBy,
             Boolean submit) {}
 
+    /** Sending a place clears the link to a saved address; sending a saved address id re-copies it. */
     public record ShipmentUpdate(
             @Valid PlaceDto pickup,
+            UUID pickupAddressId,
             @Valid PlaceDto destination,
+            UUID destinationAddressId,
             @Size(max = 1000) String cargoDescription,
             @Positive BigDecimal weightKg,
             @Positive BigDecimal volume,
@@ -38,15 +47,15 @@ public final class ShipmentDtos {
 
     public record ReasonRequest(@NotBlank @Size(max = 500) String reason) {}
 
-    public record ShipmentResponse(UUID id, String reference, UUID customerId, PlaceDto pickup, PlaceDto destination,
-                                   String cargoDescription, BigDecimal weightKg, BigDecimal volume,
+    public record ShipmentResponse(UUID id, String reference, UUID customerId, PlaceDto pickup, UUID pickupAddressId,
+                                   PlaceDto destination, UUID destinationAddressId, String cargoDescription, BigDecimal weightKg, BigDecimal volume,
                                    Instant requestedPickupAt, Instant requestedDeliveryBy, ShipmentStatus status,
                                    Instant createdAt, Instant updatedAt, Instant deliveredAt) {
         public static ShipmentResponse from(Shipment s) {
             return new ShipmentResponse(s.getId(), s.getReference(), s.getCustomerId(),
-                    new PlaceDto(s.getPickupAddress(), s.getPickupCity(), s.getPickupCountry()),
+                    new PlaceDto(s.getPickupAddress(), s.getPickupCity(), s.getPickupCountry()), s.getPickupAddressId(),
                     new PlaceDto(s.getDestinationAddress(), s.getDestinationCity(), s.getDestinationCountry()),
-                    s.getCargoDescription(), s.getWeightKg(), s.getVolume(), s.getRequestedPickupAt(),
+                    s.getDestinationAddressId(), s.getCargoDescription(), s.getWeightKg(), s.getVolume(), s.getRequestedPickupAt(),
                     s.getRequestedDeliveryBy(), s.getStatus(), s.getCreatedAt(), s.getUpdatedAt(), s.getDeliveredAt());
         }
     }

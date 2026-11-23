@@ -74,6 +74,9 @@ class FleetFlowEndToEndTest {
         String driverId = driver.field("id");
 
         Res customer = call("POST", "/api/v1/customers", a, "{\"name\":\"Acme\"}");
+        assertEquals(400, customer.status(), customer.body());
+
+        customer = call("POST", "/api/v1/customers", a, "{\"name\":\"Acme\",\"contactName\":\"John Doe\",\"jobTitle\":\"Manager\",\"email\":\"john@acme.com\",\"phone\":\"+213555123456\",\"userId\":null}");
         assertEquals(201, customer.status(), customer.body());
         String customerId = customer.field("id");
         assertEquals(404, call("GET", "/api/v1/customers/" + customerId, b, null).status());

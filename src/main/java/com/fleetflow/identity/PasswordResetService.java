@@ -1,6 +1,6 @@
 package com.fleetflow.identity;
 
-import com.fleetflow.audit.AuditService;
+import com.fleetflow.common.audit.AuditService;
 import com.fleetflow.common.Errors;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;

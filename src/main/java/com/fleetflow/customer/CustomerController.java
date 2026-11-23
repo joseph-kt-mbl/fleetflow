@@ -3,6 +3,7 @@ package com.fleetflow.customer;
 import com.fleetflow.common.PageResponse;
 import com.fleetflow.customer.CustomerDtos.CustomerRequest;
 import com.fleetflow.customer.CustomerDtos.CustomerResponse;
+import com.fleetflow.customer.CustomerDtos.CustomerWithoutContactsResponse;
 import com.fleetflow.customer.CustomerDtos.CustomerUpdate;
 import com.fleetflow.security.CurrentUser;
 import jakarta.validation.Valid;
@@ -37,11 +38,11 @@ public class CustomerController {
 
     @PatchMapping("/{id}")
     @PreAuthorize("hasAuthority('customer:update')")
-    public CustomerResponse update(@PathVariable UUID id, @Valid @RequestBody CustomerUpdate r) {
+    public CustomerWithoutContactsResponse update(@PathVariable UUID id, @Valid @RequestBody CustomerUpdate r) {
         return service.update(CurrentUser.require(), id, r);
     }
 
     @PostMapping("/{id}/archive")
     @PreAuthorize("hasAuthority('customer:update')")
-    public CustomerResponse archive(@PathVariable UUID id) { return service.archive(CurrentUser.require(), id); }
+    public CustomerWithoutContactsResponse archive(@PathVariable UUID id) { return service.archive(CurrentUser.require(), id); }
 }

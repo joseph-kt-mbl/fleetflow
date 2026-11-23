@@ -101,7 +101,7 @@ class ConcurrencyTest {
     }
 
     String customer(String token) throws Exception {
-        Res r = call("POST", "/api/v1/customers", token, "{\"name\":\"Acme\"}");
+        Res r = call("POST", "/api/v1/customers", token,  "{\"name\":\"Other\",\"contactName\":\"Jane Doe\"}");
         assertEquals(201, r.status(), r.body());
         return r.field("id");
     }

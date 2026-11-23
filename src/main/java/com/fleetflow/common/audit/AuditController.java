@@ -1,4 +1,4 @@
-package com.fleetflow.audit;
+package com.fleetflow.common.audit;
 
 import com.fleetflow.common.PageResponse;
 import com.fleetflow.security.CurrentUser;

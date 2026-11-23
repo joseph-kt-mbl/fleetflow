@@ -1,6 +1,6 @@
 package com.fleetflow.tracking;
 
-import com.fleetflow.audit.AuditService;
+import com.fleetflow.common.audit.AuditService;
 import com.fleetflow.common.Errors;
 import com.fleetflow.dispatch.Assignment;
 import com.fleetflow.dispatch.DispatchService;

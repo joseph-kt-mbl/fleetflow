@@ -15,6 +15,11 @@ public interface AssignmentRepository extends JpaRepository<Assignment, UUID> {
     Optional<Assignment> findByIdAndTenantId(UUID id, UUID tenantId);
     Page<Assignment> findByTenantId(UUID tenantId, Pageable pageable);
     Page<Assignment> findByTenantIdAndStatus(UUID tenantId, AssignmentStatus status, Pageable pageable);
+    Page<Assignment> findByTenantIdAndDriverId(UUID tenantId, UUID driverId, Pageable pageable);
+    Page<Assignment> findByTenantIdAndDriverIdAndStatus(UUID tenantId, UUID driverId, AssignmentStatus status, Pageable pageable);
+    Page<Assignment> findByTenantIdAndVehicleId(UUID tenantId, UUID vehicleId, Pageable pageable);
+    Page<Assignment> findByTenantIdAndVehicleIdAndStatus(UUID tenantId, UUID vehicleId, AssignmentStatus status, Pageable pageable);
+    List<Assignment> findByTenantIdAndShipmentIdOrderByAssignedAtAsc(UUID tenantId, UUID shipmentId);
     Optional<Assignment> findFirstByTenantIdAndShipmentIdAndStatusIn(UUID tenantId, UUID shipmentId, Collection<AssignmentStatus> statuses);
     Optional<Assignment> findFirstByTenantIdAndShipmentIdOrderByAssignedAtDesc(UUID tenantId, UUID shipmentId);
     List<Assignment> findByTenantIdAndDriverIdAndStatusInOrderByPlannedStart(UUID tenantId, UUID driverId, Collection<AssignmentStatus> statuses);
