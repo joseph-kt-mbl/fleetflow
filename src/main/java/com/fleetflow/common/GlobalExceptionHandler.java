@@ -56,6 +56,11 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, "TENANT_CONTEXT_REQUIRED", e.getMessage(), List.of());
     }
 
+    @ExceptionHandler(Errors.EmailNotVerified.class)
+    ResponseEntity<ApiError> emailNotVerified(Errors.EmailNotVerified e) {
+        return build(HttpStatus.FORBIDDEN, "EMAIL_NOT_VERIFIED", e.getMessage(), List.of());
+    }
+
     @ExceptionHandler(AccessDeniedException.class)
     ResponseEntity<ApiError> denied(AccessDeniedException e) {
         return build(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "Access denied", List.of());

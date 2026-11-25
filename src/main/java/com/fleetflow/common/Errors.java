@@ -16,6 +16,9 @@ public final class Errors {
     public static class Unauthorized extends RuntimeException {
         public Unauthorized(String message) { super(message); }
     }
+    public static class EmailNotVerified extends RuntimeException {
+        public EmailNotVerified() { super("Verify your email address to activate your workspace"); }
+    }
     public static class TenantContextRequired extends RuntimeException {
         public TenantContextRequired() { super("An active company workspace must be selected first"); }
     }

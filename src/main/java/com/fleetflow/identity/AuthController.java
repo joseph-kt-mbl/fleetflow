@@ -1,5 +1,7 @@
 package com.fleetflow.identity;
 
+import com.fleetflow.identity.AuthService.RegistrationOutcome;
+import com.fleetflow.identity.EmailVerificationDtos.RegistrationPending;
 import com.fleetflow.identity.IdentityDtos.LoginRequest;
 import com.fleetflow.identity.IdentityDtos.LoginResponse;
 import com.fleetflow.identity.IdentityDtos.LogoutRequest;
@@ -9,6 +11,7 @@ import com.fleetflow.identity.IdentityDtos.SelectTenantRequest;
 import com.fleetflow.security.CurrentUser;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -25,9 +28,20 @@ public class AuthController {
 
     public AuthController(AuthService auth) { this.auth = auth; }
 
+    /**
+     * 201 with tokens when the workspace is active. 202 with a "verification required" notice (and no tokens) when
+     * email verification is enabled and the owner's address is not verified yet.
+     */
     @PostMapping("/register-company")
-    @ResponseStatus(HttpStatus.CREATED)
-    public LoginResponse register(@Valid @RequestBody RegisterCompanyRequest r) { return auth.registerCompany(r); }
+    public ResponseEntity<?> register(@Valid @RequestBody RegisterCompanyRequest r) {
+        RegistrationOutcome outcome = auth.registerCompany(r);
+        if (outcome.login() != null) {
+            return ResponseEntity.status(HttpStatus.CREATED).body(outcome.login());
+        }
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(new RegistrationPending("VERIFICATION_REQUIRED",
+                "We sent a verification link to " + outcome.email() + ". Open it to activate your workspace.",
+                outcome.tenantId(), outcome.email()));
+    }
 
     @PostMapping("/login")
     public LoginResponse login(@Valid @RequestBody LoginRequest r) { return auth.login(r); }

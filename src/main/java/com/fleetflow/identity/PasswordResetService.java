@@ -27,12 +27,13 @@ public class PasswordResetService {
     private final AuditService audit;
     private final PasswordResetProperties props;
     private final SessionService sessionService;
+    private final EmailVerificationService emailVerification;
 
     public PasswordResetService(AppUserRepository users, PasswordResetTokenRepository tokens, PasswordEncoder encoder,
                                 MailService mail, AuditService audit, PasswordResetProperties props,
-                                SessionService sessionService) {
+                                SessionService sessionService, EmailVerificationService emailVerification) {
         this.users = users; this.tokens = tokens; this.encoder = encoder;
-        this.mail = mail; this.audit = audit; this.props = props; this.sessionService = sessionService;
+        this.mail = mail; this.audit = audit; this.props = props; this.sessionService = sessionService; this.emailVerification = emailVerification;
     }
 
     static String hash(String token) {
@@ -80,6 +81,7 @@ public class PasswordResetService {
 
         user.changePassword(encoder.encode(newPassword));
         sessionService.revokeAll(user.getId()); // every session, access token and refresh token dies
+        emailVerification.markVerified(user);   // the link only reached the mailbox owner
         tokens.findByUserIdAndUsedAtIsNull(user.getId()).forEach(PasswordResetToken::markUsed); // includes this one
         audit.record(null, user.getId(), "PASSWORD_RESET_COMPLETED", "User", user.getId(), null);
     }

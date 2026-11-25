@@ -33,6 +33,12 @@ class PasswordResetTest {
         public void sendPasswordReset(String toEmail, String name, String resetLink) {
             links.put(toEmail, resetLink);
         }
+
+        @Override
+        public void sendEmailVerification(String toEmail, String name, String verificationLink) { }
+
+        @Override
+        public void sendInvitation(String toEmail, String inviterName, String companyName, String invitationLink) { }
     }
 
     @TestConfiguration

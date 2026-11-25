@@ -19,6 +19,8 @@ public class AppUser extends BaseEntity {
     @Column(nullable = false) private Instant createdAt = Instant.now();
     /** Access tokens issued before this instant are rejected (set on password change/reset). */
     private Instant passwordChangedAt;
+    /** Null until the user proves they own the mailbox (verification link, invitation link or password reset link). */
+    private Instant emailVerifiedAt;
 
     protected AppUser() {}
     public AppUser(String email, String name, String passwordHash, boolean platformAdmin) {
@@ -32,6 +34,9 @@ public class AppUser extends BaseEntity {
     public void setStatus(UserStatus status) { this.status = status; }
     public boolean isPlatformAdmin() { return platformAdmin; }
     public Instant getPasswordChangedAt() { return passwordChangedAt; }
+    public Instant getEmailVerifiedAt() { return emailVerifiedAt; }
+    public boolean isEmailVerified() { return emailVerifiedAt != null; }
+    public void markEmailVerified(Instant at) { if (emailVerifiedAt == null) emailVerifiedAt = at; }
 
     public void changePassword(String newPasswordHash) {
         this.passwordHash = newPasswordHash;

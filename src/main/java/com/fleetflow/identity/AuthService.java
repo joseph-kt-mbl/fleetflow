@@ -32,22 +32,33 @@ public class AuthService {
     private final AuthSessionRepository sessions;
     private final RefreshTokenRepository refreshTokens;
     private final SessionProperties sessionProps;
+    private final EmailVerificationService emailVerification;
+    private final EmailVerificationProperties verificationProps;
+
+    /** Result of a registration: either tokens (workspace active) or a pending-verification notice (login == null). */
+    public record RegistrationOutcome(LoginResponse login, UUID tenantId, String email) {}
 
     public AuthService(AppUserRepository users, TenantRepository tenants, MembershipRepository memberships,
                        PasswordEncoder encoder, JwtService jwt, SequenceService sequences, AuditService audit,
                        SessionService sessionService, AuthSessionRepository sessions,
-                       RefreshTokenRepository refreshTokens, SessionProperties sessionProps) {
+                       RefreshTokenRepository refreshTokens, SessionProperties sessionProps,
+                       EmailVerificationService emailVerification, EmailVerificationProperties verificationProps) {
         this.users = users; this.tenants = tenants; this.memberships = memberships;
         this.encoder = encoder; this.jwt = jwt; this.sequences = sequences; this.audit = audit;
         this.sessionService = sessionService; this.sessions = sessions;
         this.refreshTokens = refreshTokens; this.sessionProps = sessionProps;
+        this.emailVerification = emailVerification; this.verificationProps = verificationProps;
     }
 
     public static String normalizeEmail(String email) { return email.trim().toLowerCase(Locale.ROOT); }
 
-    /** UC-01: creates tenant + owner membership atomically (all or nothing). */
+    /**
+     * UC-01: creates tenant + owner membership atomically (all or nothing). When email verification is required and the
+     * owner's address is not verified yet, the workspace is created UNVERIFIED, a verification email is sent and no
+     * tokens are issued; it becomes ACTIVE when the owner opens the emailed link.
+     */
     @Transactional
-    public LoginResponse registerCompany(RegisterCompanyRequest r) {
+    public RegistrationOutcome registerCompany(RegisterCompanyRequest r) {
         String email = normalizeEmail(r.ownerEmail());
         AppUser user = users.findByEmail(email).map(existing -> {
             if (!encoder.matches(r.password(), existing.getPasswordHash())) {
@@ -56,11 +67,19 @@ public class AuthService {
             return existing;
         }).orElseGet(() -> users.save(new AppUser(email, r.ownerName().trim(), encoder.encode(r.password()), false)));
 
-        Tenant tenant = tenants.save(new Tenant(r.companyName().trim(), r.contactEmail(), r.contactPhone()));
+        boolean needsVerification = verificationProps.required() && !user.isEmailVerified();
+        Tenant tenant = new Tenant(r.companyName().trim(), r.contactEmail(), r.contactPhone());
+        if (needsVerification) tenant.setStatus(TenantStatus.UNVERIFIED);
+        tenant = tenants.save(tenant);
         sequences.initFor(tenant.getId());
         memberships.save(new Membership(tenant.getId(), user.getId(), Role.COMPANY_OWNER));
         audit.record(tenant.getId(), user.getId(), "TENANT_CREATED", "Tenant", tenant.getId(), tenant.getName());
-        return loginFor(user, tenant.getId());
+
+        if (needsVerification) {
+            emailVerification.sendVerification(user);
+            return new RegistrationOutcome(null, tenant.getId(), email);
+        }
+        return new RegistrationOutcome(loginFor(user, tenant.getId()), tenant.getId(), email);
     }
 
     /** UC-02: authenticate and (if possible) establish the tenant context. Starts a new session. */
@@ -73,6 +92,7 @@ public class AuthService {
         List<MemberOf> mine = memberships.activeFor(user.getId());
         UUID chosen = r.tenantId() != null ? r.tenantId() : (mine.size() == 1 ? mine.get(0).tenantId() : null);
         if (mine.isEmpty() && !user.isPlatformAdmin()) {
+            if (!tenants.findUnverifiedOwnedBy(user.getId()).isEmpty()) throw new Errors.EmailNotVerified();
             throw new AccessDeniedException("No active workspace membership");
         }
         return issue(user, chosen, mine);

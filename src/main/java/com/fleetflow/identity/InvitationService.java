@@ -35,11 +35,16 @@ public class InvitationService {
     private final PasswordEncoder encoder;
     private final AuthService auth;
     private final AuditService audit;
+    private final MailService mail;
+    private final InvitationProperties props;
+    private final EmailVerificationService emailVerification;
 
     public InvitationService(InvitationRepository invitations, MembershipRepository memberships, TenantRepository tenants,
-                             AppUserRepository users, PasswordEncoder encoder, AuthService auth, AuditService audit) {
+                             AppUserRepository users, PasswordEncoder encoder, AuthService auth, AuditService audit,
+                             MailService mail, InvitationProperties props, EmailVerificationService emailVerification) {
         this.invitations = invitations; this.memberships = memberships; this.tenants = tenants;
         this.users = users; this.encoder = encoder; this.auth = auth; this.audit = audit;
+        this.mail = mail; this.props = props; this.emailVerification = emailVerification;
     }
 
     static String hash(String token) {
@@ -64,7 +69,12 @@ public class InvitationService {
         Invitation inv = invitations.save(new Invitation(me.tenantId(), email, r.role(), hash(token),
                 Instant.now().plus(TTL), me.userId()));
         audit.record(me.tenantId(), me.userId(), "MEMBER_INVITED", "Invitation", inv.getId(), email + " as " + r.role());
-        return new InvitationCreated(inv.getId(), email, r.role(), inv.getExpiresAt(), token);
+
+        String inviter = users.findById(me.userId()).map(AppUser::getName).orElse("A colleague");
+        String company = tenants.findById(me.tenantId()).map(Tenant::getName).orElse("a company");
+        mail.sendInvitation(email, inviter, company, props.linkTemplate().formatted(token));
+        // the token is only echoed to the inviter in development; otherwise only the mailbox owner can accept
+        return new InvitationCreated(inv.getId(), email, r.role(), inv.getExpiresAt(), props.exposeToken() ? token : null);
     }
 
     @Transactional(readOnly = true)
@@ -99,6 +109,9 @@ public class InvitationService {
             if (r.name() == null || r.name().isBlank()) throw new Errors.BusinessRule("name is required for a new account");
             return users.save(new AppUser(inv.getEmail(), r.name().trim(), encoder.encode(r.password()), false));
         });
+
+        // the token travelled only by email, so accepting it proves the invitee owns the mailbox
+        if (!props.exposeToken()) emailVerification.markVerified(user);
 
         Membership m = memberships.findByUserIdAndTenantId(user.getId(), tenant.getId()).orElse(null);
         if (m == null) {

@@ -54,3 +54,10 @@ fleetflow:
     refresh-ttl: 7d      # one refresh token; slides forward on every refresh
     absolute-ttl: 30d    # hard limit for a whole session
     reuse-grace: 10s     # tolerated double-use window (two tabs); later reuse revokes the session
+  email-verification:
+    required: ${EMAIL_VERIFICATION_REQUIRED:false}   # true in production: new workspaces stay UNVERIFIED until the owner opens the emailed link
+    ttl: 24h
+    link-template: ${EMAIL_VERIFICATION_LINK_TEMPLATE:http://localhost:3000/verify-email?token=%s}
+  invitations:
+    expose-token: ${INVITATION_EXPOSE_TOKEN:true}    # false in production: the token travels only by email
+    link-template: ${INVITATION_LINK_TEMPLATE:http://localhost:3000/accept-invitation?token=%s}
