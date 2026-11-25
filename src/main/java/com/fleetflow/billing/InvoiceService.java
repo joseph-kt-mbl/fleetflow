@@ -42,7 +42,7 @@ public class InvoiceService {
         LocalDate due = r.dueDate() != null ? r.dueDate() : issue.plusDays(30);
         if (due.isBefore(issue)) throw new Errors.BusinessRule("dueDate cannot be before the issue date");
         String number = "INV-%06d".formatted(sequences.next(me.tenantId(), SequenceService.INVOICE));
-        Invoice inv = invoices.save(new Invoice(me.tenantId(), number, s.getCustomerId(), s.getId(),
+        Invoice inv = invoices.save(new Invoice(number, s.getCustomerId(), s.getId(),
                 r.currency().toUpperCase(Locale.ROOT), r.amount().setScale(2, RoundingMode.HALF_UP), issue, due, me.userId()));
         audit.record(me.tenantId(), me.userId(), "INVOICE_ISSUED", "Invoice", inv.getId(), number + " " + inv.getAmount() + " " + inv.getCurrency());
         return InvoiceResponse.from(inv);

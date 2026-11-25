@@ -15,7 +15,6 @@ import java.util.UUID;
 @Entity
 @Table(name = "invoices")
 public class Invoice extends BaseEntity {
-    @Column(nullable = false) private UUID tenantId;
     @Column(nullable = false) private String invoiceNumber;
     @Column(nullable = false) private UUID customerId;
     @Column(nullable = false) private UUID shipmentId;
@@ -30,14 +29,13 @@ public class Invoice extends BaseEntity {
     @Column(nullable = false) private Instant updatedAt = Instant.now();
 
     protected Invoice() {}
-    public Invoice(UUID tenantId, String invoiceNumber, UUID customerId, UUID shipmentId, String currency,
+    public Invoice(String invoiceNumber, UUID customerId, UUID shipmentId, String currency,
                    BigDecimal amount, LocalDate issueDate, LocalDate dueDate, UUID createdBy) {
-        this.tenantId = tenantId; this.invoiceNumber = invoiceNumber; this.customerId = customerId;
+        this.invoiceNumber = invoiceNumber; this.customerId = customerId;
         this.shipmentId = shipmentId; this.currency = currency; this.amount = amount;
         this.issueDate = issueDate; this.dueDate = dueDate; this.createdBy = createdBy;
     }
 
-    public UUID getTenantId() { return tenantId; }
     public String getInvoiceNumber() { return invoiceNumber; }
     public UUID getCustomerId() { return customerId; }
     public UUID getShipmentId() { return shipmentId; }

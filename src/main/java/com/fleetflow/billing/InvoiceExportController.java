@@ -1,13 +1,16 @@
 package com.fleetflow.billing;
 
+import java.io.IOException;
+import java.util.UUID;
+
+import com.fleetflow.billing.BillingDtos.InvoiceExportData;
+import com.fleetflow.common.Errors;
 import jakarta.servlet.http.HttpServletResponse;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVPrinter;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.io.IOException;
-import java.util.List;
 
 @RestController
 public class InvoiceExportController {
@@ -18,24 +21,25 @@ public class InvoiceExportController {
         this.invoiceRepository = invoiceRepository;
     }
 
-    @GetMapping("/export/invoices")
-    public void exportInvoicesToCsv(HttpServletResponse response) throws IOException {
+    @GetMapping("/export/invoices/{invoiceId}")
+    public void exportInvoicesToCsv(HttpServletResponse response, @PathVariable UUID invoiceId) throws IOException {
+
+        // Look up first, so a 404 isn't sent as a CSV file
+        InvoiceExportData data = invoiceRepository.findInvoiceExportData(invoiceId)
+                .orElseThrow(() -> new Errors.NotFound("Invoice not found"));
 
         response.setContentType("text/csv; charset=UTF-8");
         response.setCharacterEncoding("UTF-8");
-        response.setHeader(
-                "Content-Disposition",
-                "attachment; filename=\"invoices.csv\""
-        );
-
-        List<Invoice> invoices = invoiceRepository.findAll();
+        response.setHeader("Content-Disposition", "attachment; filename=\"invoice-" + data.invoiceNumber() + ".csv\"");
 
         CSVFormat format = CSVFormat.DEFAULT.builder()
                 .setHeader(
                         "Invoice Number",
-                        "Tenant ID",
-                        "Customer ID",
-                        "Shipment ID",
+                        "Company",
+                        "Company Email",
+                        "Company Phone",
+                        "Customer",
+                        "Shipment Reference",
                         "Currency",
                         "Amount",
                         "Paid Amount",
@@ -47,22 +51,20 @@ public class InvoiceExportController {
                 .build();
 
         try (CSVPrinter printer = new CSVPrinter(response.getWriter(), format)) {
-
-            for (Invoice invoice : invoices) {
-                printer.printRecord(
-                        invoice.getInvoiceNumber(),
-                        invoice.getTenantId(),
-                        invoice.getCustomerId(),
-                        invoice.getShipmentId(),
-                        invoice.getCurrency(),
-                        invoice.getAmount(),
-                        invoice.getPaidAmount(),
-                        invoice.getIssueDate(),
-                        invoice.getDueDate(),
-                        invoice.getPaymentStatus(),
-                        invoice.getCreatedAt()
-                );
-            }
+            printer.printRecord(
+                    data.invoiceNumber(),
+                    data.companyName(),
+                    data.companyEmail(),
+                    data.companyPhone(),
+                    data.customerName(),
+                    data.shipmentReference(),
+                    data.currency(),
+                    data.amount(),
+                    data.paidAmount(),
+                    data.issueDate(),
+                    data.dueDate(),
+                    data.paymentStatus(),
+                    data.createdAt());
         }
     }
 }
