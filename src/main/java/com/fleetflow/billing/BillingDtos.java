@@ -26,20 +26,4 @@ public final class BillingDtos {
                     i.getAmount(), i.getPaidAmount(), i.getIssueDate(), i.getDueDate(), i.getPaymentStatus(), i.getCreatedAt());
         }
     }
-    public record InvoiceExportData(
-        UUID invoiceId,
-        String invoiceNumber,
-        String companyName,
-        String companyEmail,
-        String companyPhone,
-        String customerName,
-        String shipmentReference,
-        String currency,
-        BigDecimal amount,
-        BigDecimal paidAmount,
-        LocalDate issueDate,
-        LocalDate dueDate,
-        String paymentStatus,
-        Instant createdAt
-) {}
 }

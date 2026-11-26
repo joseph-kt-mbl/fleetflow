@@ -5,17 +5,59 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
-import com.fleetflow.billing.BillingDtos.InvoiceExportData;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-
 public interface InvoiceRepository extends JpaRepository<Invoice, UUID> {
-    Optional<Invoice> findByIdAndTenantId(UUID id, UUID tenantId);
-    boolean existsByTenantIdAndShipmentId(UUID tenantId, UUID shipmentId);
-    Page<Invoice> findByTenantId(UUID tenantId, Pageable pageable);
-    Page<Invoice> findByTenantIdAndPaymentStatus(UUID tenantId, PaymentStatus status, Pageable pageable);
+
+    @Query("""
+        SELECT i FROM Invoice i
+        JOIN Shipment s ON s.id = i.shipmentId
+        JOIN Customer c ON c.id = s.customerId
+        WHERE i.id = :id AND c.tenantId = :tenantId
+    """)
+    Optional<Invoice> findByIdAndTenantId(
+            @Param("id") UUID id,
+            @Param("tenantId") UUID tenantId
+    );
+
+    @Query("""
+        SELECT COUNT(i) > 0 FROM Invoice i
+        JOIN Shipment s ON s.id = i.shipmentId
+        JOIN Customer c ON c.id = s.customerId
+        WHERE c.tenantId = :tenantId AND i.shipmentId = :shipmentId
+    """)
+    boolean existsByTenantIdAndShipmentId(
+            @Param("tenantId") UUID tenantId,
+            @Param("shipmentId") UUID shipmentId
+    );
+
+    @Query("""
+        SELECT i FROM Invoice i
+        JOIN Shipment s ON s.id = i.shipmentId
+        JOIN Customer c ON c.id = s.customerId
+        WHERE c.tenantId = :tenantId
+    """)
+    Page<Invoice> findByTenantId(
+            @Param("tenantId") UUID tenantId,
+            Pageable pageable
+    );
+
+    @Query("""
+        SELECT i FROM Invoice i
+        JOIN Shipment s ON s.id = i.shipmentId
+        JOIN Customer c ON c.id = s.customerId
+        WHERE c.tenantId = :tenantId
+          AND i.paymentStatus = :status
+    """)
+    Page<Invoice> findByTenantIdAndPaymentStatus(
+            @Param("tenantId") UUID tenantId,
+            @Param("status") PaymentStatus status,
+            Pageable pageable
+    );
+
+
  @Query("""
-    SELECT new com.fleetflow.billing.BillingDtos.InvoiceExportData(
+    SELECT new com.fleetflow.billing.InvoiceExportData(
         i.id,
         i.invoiceNumber,
         t.name,
