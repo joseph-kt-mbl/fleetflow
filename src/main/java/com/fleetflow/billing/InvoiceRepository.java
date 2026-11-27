@@ -75,7 +75,7 @@ public interface InvoiceRepository extends JpaRepository<Invoice, UUID> {
     )
    FROM Invoice i
        JOIN Shipment s ON s.id = i.shipmentId
-       JOIN Customer c ON c.id = i.customerId
+       JOIN Customer c ON c.id = s.customerId
        JOIN Tenant t ON t.id = c.tenantId
        WHERE i.id = :invoiceId
 """)

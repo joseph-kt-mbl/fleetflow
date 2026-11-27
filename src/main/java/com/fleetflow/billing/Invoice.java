@@ -1,5 +1,4 @@
 package com.fleetflow.billing;
-
 import com.fleetflow.common.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -16,7 +15,6 @@ import java.util.UUID;
 @Table(name = "invoices")
 public class Invoice extends BaseEntity {
     @Column(nullable = false) private String invoiceNumber;
-    @Column(nullable = false) private UUID customerId;
     @Column(nullable = false) private UUID shipmentId;
     @Column(nullable = false) private String currency;
     @Column(nullable = false) private BigDecimal amount;
@@ -29,15 +27,14 @@ public class Invoice extends BaseEntity {
     @Column(nullable = false) private Instant updatedAt = Instant.now();
 
     protected Invoice() {}
-    public Invoice(String invoiceNumber, UUID customerId, UUID shipmentId, String currency,
+    public Invoice(String invoiceNumber, UUID shipmentId, String currency,
                    BigDecimal amount, LocalDate issueDate, LocalDate dueDate, UUID createdBy) {
-        this.invoiceNumber = invoiceNumber; this.customerId = customerId;
+        this.invoiceNumber = invoiceNumber;
         this.shipmentId = shipmentId; this.currency = currency; this.amount = amount;
         this.issueDate = issueDate; this.dueDate = dueDate; this.createdBy = createdBy;
     }
 
     public String getInvoiceNumber() { return invoiceNumber; }
-    public UUID getCustomerId() { return customerId; }
     public UUID getShipmentId() { return shipmentId; }
     public String getCurrency() { return currency; }
     public BigDecimal getAmount() { return amount; }

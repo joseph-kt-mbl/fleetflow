@@ -18,11 +18,11 @@ public final class BillingDtos {
 
     public record PaymentUpdateRequest(@NotNull PaymentStatus paymentStatus, @PositiveOrZero BigDecimal paidAmount) {}
 
-    public record InvoiceResponse(UUID id, String invoiceNumber, UUID customerId, UUID shipmentId, String currency,
+    public record InvoiceResponse(UUID id, String invoiceNumber, UUID shipmentId, String currency,
                                   BigDecimal amount, BigDecimal paidAmount, LocalDate issueDate, LocalDate dueDate,
                                   PaymentStatus paymentStatus, Instant createdAt) {
         public static InvoiceResponse from(Invoice i) {
-            return new InvoiceResponse(i.getId(), i.getInvoiceNumber(), i.getCustomerId(), i.getShipmentId(), i.getCurrency(),
+            return new InvoiceResponse(i.getId(), i.getInvoiceNumber(), i.getShipmentId(), i.getCurrency(),
                     i.getAmount(), i.getPaidAmount(), i.getIssueDate(), i.getDueDate(), i.getPaymentStatus(), i.getCreatedAt());
         }
     }
