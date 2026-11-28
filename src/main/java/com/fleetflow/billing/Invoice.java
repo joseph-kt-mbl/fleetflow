@@ -22,7 +22,6 @@ public class Invoice extends BaseEntity {
     @Column(nullable = false) private LocalDate issueDate;
     @Column(nullable = false) private LocalDate dueDate;
     @Enumerated(EnumType.STRING) @Column(nullable = false) private PaymentStatus paymentStatus = PaymentStatus.UNPAID;
-    @Column(nullable = false) private UUID createdBy;
     @Column(nullable = false) private Instant createdAt = Instant.now();
     @Column(nullable = false) private Instant updatedAt = Instant.now();
 
@@ -31,7 +30,7 @@ public class Invoice extends BaseEntity {
                    BigDecimal amount, LocalDate issueDate, LocalDate dueDate, UUID createdBy) {
         this.invoiceNumber = invoiceNumber;
         this.shipmentId = shipmentId; this.currency = currency; this.amount = amount;
-        this.issueDate = issueDate; this.dueDate = dueDate; this.createdBy = createdBy;
+        this.issueDate = issueDate; this.dueDate = dueDate;
     }
 
     public String getInvoiceNumber() { return invoiceNumber; }

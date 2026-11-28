@@ -7,6 +7,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import java.util.List;
 public interface InvoiceRepository extends JpaRepository<Invoice, UUID> {
 
     @Query("""
@@ -80,6 +81,25 @@ public interface InvoiceRepository extends JpaRepository<Invoice, UUID> {
        WHERE i.id = :invoiceId
 """)
 Optional<InvoiceExportData> findInvoiceExportData(
+        @Param("invoiceId") UUID invoiceId
+);
+
+@Query("""
+    SELECT new com.fleetflow.billing.CustomerContactExportData(
+        cc.name,
+        cc.jobTitle,
+        cc.email,
+        cc.phone,
+        cc.primaryContact
+    )
+    FROM Invoice i
+    JOIN Shipment s ON s.id = i.shipmentId
+    JOIN Customer c ON c.id = s.customerId
+    JOIN CustomerContact cc ON cc.customerId = c.id
+    WHERE i.id = :invoiceId
+    ORDER BY cc.primaryContact DESC, cc.name ASC
+""")
+List<CustomerContactExportData> findInvoiceCustomerContacts(
         @Param("invoiceId") UUID invoiceId
 );
 }
