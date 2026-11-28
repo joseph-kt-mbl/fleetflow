@@ -27,6 +27,8 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.config.Customizer;
+
 
 @Configuration
 @EnableMethodSecurity
@@ -49,7 +51,8 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, AppUserRepository users, TenantRepository tenants,
                                             MembershipRepository memberships, AuthSessionRepository sessions) throws Exception {
-        http.csrf(AbstractHttpConfigurer::disable) // stateless bearer-token API
+        http.cors(Customizer.withDefaults())
+                .csrf(AbstractHttpConfigurer::disable) // stateless bearer-token API
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a -> a
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/register-company", "/api/v1/auth/login",
