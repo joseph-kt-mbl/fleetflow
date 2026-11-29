@@ -14,15 +14,34 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * Refresh-token rotation, theft detection, logout and "sign out everywhere".
  * reuse-grace=0s makes a second use of a refresh token count as theft immediately (the default is 10 s).
  */
+
+@Testcontainers
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "fleetflow.session.reuse-grace=0s")
 class SessionRefreshTest {
+    @Container
+    static PostgreSQLContainer postgres =
+            new PostgreSQLContainer("postgres:17")
+                    .withDatabaseName("fleetflow_test")
+                    .withUsername("test")
+                    .withPassword("test");
 
+    @DynamicPropertySource
+    static void configureProperties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", postgres::getJdbcUrl);
+        registry.add("spring.datasource.username", postgres::getUsername);
+        registry.add("spring.datasource.password", postgres::getPassword);
+    }
     @Value("${local.server.port}")
     int port;
 
