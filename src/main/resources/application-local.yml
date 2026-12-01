@@ -1,0 +1,65 @@
+spring:
+  application:
+    name: fleetflow
+  datasource:
+    url: jdbc:postgresql://localhost:5432/${POSTGRES_DB:fleetflow}
+    username: ${DB_USER:sa}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none          # schema is owned by Flyway
+  flyway:
+    enabled: true
+  threads:
+    virtual:
+      enabled: true           # Java 25 virtual threads for request handling
+
+server:
+  port: 8080
+  error:
+    include-stacktrace: never
+    include-message: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  pattern:
+    level: "%5p [%X{correlationId:-}]"
+  level:
+    org:
+      springframework:
+        security: TRACE
+
+fleetflow:
+  security:
+    # MUST be overridden in any real deployment (>= 32 bytes).
+    secret: ${FLEETFLOW_JWT_SECRET:dev-only-secret-change-me-please-0123456789}
+    issuer: fleetflow
+    access-token-ttl: 15m
+  platform-admin:
+    email: ${PLATFORM_ADMIN_EMAIL:}
+    password: ${PLATFORM_ADMIN_PASSWORD:}
+  password-reset:
+    ttl: 30m
+    # %s is replaced by the one-time token. Point this at your front-end reset page.
+    link-template: ${PASSWORD_RESET_LINK_TEMPLATE:http://localhost:3000/reset-password?token=%s}
+  session:
+    refresh-ttl: 7d      # one refresh token; slides forward on every refresh
+    absolute-ttl: 30d    # hard limit for a whole session
+    reuse-grace: 10s     # tolerated double-use window (two tabs); later reuse revokes the session
+  email-verification:
+    required: ${EMAIL_VERIFICATION_REQUIRED:false}   # true in production: new workspaces stay UNVERIFIED until the owner opens the emailed link
+    ttl: 24h
+    link-template: ${EMAIL_VERIFICATION_LINK_TEMPLATE:http://localhost:3000/verify-email?token=%s}
+  invitations:
+    expose-token: ${INVITATION_EXPOSE_TOKEN:true}    # false in production: the token travels only by email
+    link-template: ${INVITATION_LINK_TEMPLATE:http://localhost:3000/accept-invitation?token=%s}

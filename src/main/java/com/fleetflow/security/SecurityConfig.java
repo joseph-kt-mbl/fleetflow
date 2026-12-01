@@ -61,6 +61,7 @@ public class SecurityConfig {
                         "/api/v1/auth/refresh", "/api/v1/auth/logout",
                         "/api/v1/auth/verify-email", "/api/v1/auth/resend-verification").permitAll()
                 .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
+                .requestMatchers("/","/index.html").permitAll()
                 .anyRequest().authenticated())
             .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(this::convert)))
             .addFilterAfter(new TenantAccessFilter(users, tenants, memberships, sessions), BearerTokenAuthenticationFilter.class);

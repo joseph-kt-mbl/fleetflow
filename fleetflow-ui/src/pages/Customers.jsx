@@ -77,10 +77,10 @@ export default function Customers() {
   const list = useLoad(() => get("/customers?size=100"), []);
   const [sel, setSel] = useState(null);
   const [run, st] = useAction();
-  const [f, bind, setF] = useForm({ name: "" });
+  const [f, bind, setF] = useForm({ name: "", contactName: "" });
   const create = (e) => {
     e.preventDefault();
-    run(async () => { const c = await post("/customers", { name: f.name }); setF({ name: "" }); list.reload(); setSel(c.id); });
+    run(async () => { const c = await post("/customers", { name: f.name, contactName: f.contactName }); setF({ name: "", contactName: "" }); list.reload(); setSel(c.id); });
   };
   const archive = (c) => run(async () => { await post(`/customers/${c.id}/archive`); list.reload(); });
   return (
@@ -88,6 +88,7 @@ export default function Customers() {
       <Panel title="Customers" actions={
         <form className="row" onSubmit={create}>
           <input placeholder="New customer name" {...bind("name")} required />
+          <input placeholder="New contact name" {...bind("contactName")} required />
           <button disabled={st.busy}>Add</button>
         </form>}>
         <ErrorBox error={st.error} />
