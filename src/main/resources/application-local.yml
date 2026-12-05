@@ -14,12 +14,24 @@ spring:
   threads:
     virtual:
       enabled: true           # Java 25 virtual threads for request handling
+  web:
+    error:
+      include-stacktrace: never
+      include-message: never
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID}
+            client-secret: ${GOOGLE_CLIENT_SECRET}
+            scope:
+              - openid
+              - profile
+              - email
 
 server:
   port: 8080
-  error:
-    include-stacktrace: never
-    include-message: never
 
 management:
   endpoints:
@@ -42,7 +54,7 @@ logging:
 fleetflow:
   security:
     # MUST be overridden in any real deployment (>= 32 bytes).
-    secret: ${FLEETFLOW_JWT_SECRET:dev-only-secret-change-me-please-0123456789}
+    secret: ${FLEETFLOW_JWT_SECRET}
     issuer: fleetflow
     access-token-ttl: 15m
   platform-admin:
@@ -63,3 +75,5 @@ fleetflow:
   invitations:
     expose-token: ${INVITATION_EXPOSE_TOKEN:true}    # false in production: the token travels only by email
     link-template: ${INVITATION_LINK_TEMPLATE:http://localhost:3000/accept-invitation?token=%s}
+  frontend:
+    url: ${FRONTEND_URL:http://localhost:3000}

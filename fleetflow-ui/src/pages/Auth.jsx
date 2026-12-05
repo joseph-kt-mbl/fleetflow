@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useState ,useEffect} from "react";
 import { api, setLogin } from "../api.js";
 import { ErrorBox, Field, Notice, Panel, Tabs, useAction, useForm } from "../ui.jsx";
 
 const MODES = [
-  ["signin", "Sign in"], ["register", "Register company"], ["forgot", "Forgot password"],
+  ["signin", "Sign in"], ["register", "Register company"],
+  ["google-register", "Register company"]
+  ,["forgot", "Forgot password"],
   ["reset", "Reset password"], ["verify", "Verify email"], ["accept", "Accept invitation"],
 ];
 
@@ -13,6 +15,7 @@ function initialMode() {
   if (p.startsWith("/reset-password")) return "reset";
   if (p.startsWith("/verify-email")) return "verify";
   if (p.startsWith("/accept-invitation")) return "accept";
+  if (p.startsWith("/oauth/register-company")) return "google-register";
   return "signin";
 }
 
@@ -26,8 +29,31 @@ export default function Auth() {
     token: new URLSearchParams(window.location.search).get("token") || "",
   });
 
+  useEffect(() => {
+    if (mode !== "google-register") return;
+
+    api("GET", "/auth/oauth/registration-details", undefined, { auth: false })
+        .then((data) => {
+          setF((v) => ({
+            ...v,
+            email: data.email,
+            ownerName: data.name,
+          }));
+        })
+        .catch((err) => {
+          setMessage(err.message || "Google registration session expired.");
+        });
+  }, [mode]);
+
   const go = (m) => { setMode(m); setMessage(""); setNeedsVerification(false); };
   const done = (text) => { setMessage(text); window.history.replaceState({}, "", "/"); };
+
+  const googleLogin = () => {
+    const intent = mode === "register" ? "register" : "login";
+
+    window.location.href =
+        `http://localhost:8080/oauth2/authorization/google?intent=${intent}`;
+  };
 
   const submit = (e) => {
     e.preventDefault();
@@ -38,6 +64,11 @@ export default function Auth() {
         if (mode === "register") {
           const r = await api("POST", "/auth/register-company", { companyName: f.companyName, ownerName: f.ownerName, ownerEmail: f.email, password: f.password }, { auth: false });
           if (r.accessToken) setLogin(r); else { setMessage(r.message); setNeedsVerification(true); }
+        }if (mode === "google-register") {
+          setLogin(await api("POST", "/auth/oauth/register-company", {
+            companyName: f.companyName,
+            ownerName: f.ownerName,
+          }, { auth: false }));
         }
         if (mode === "forgot") setMessage((await api("POST", "/auth/forgot-password", { email: f.email }, { auth: false })).message);
         if (mode === "reset") {
@@ -66,17 +97,35 @@ export default function Auth() {
       <Panel title="FleetFlow">
         <Tabs tabs={MODES} value={mode} onChange={go} />
         <form className="stack" onSubmit={submit}>
-          {mode === "register" && <>
+          {["register", "google-register"].includes(mode) && <>
             <Field label="Company name"><input {...bind("companyName")} required /></Field>
             <Field label="Your name"><input {...bind("ownerName")} required /></Field>
           </>}
           {mode === "accept" && <Field label="Your name" hint="Needed only if you do not have an account yet"><input {...bind("name")} /></Field>}
-          {["signin", "register", "forgot"].includes(mode) && <Field label="Email"><input type="email" {...bind("email")} required /></Field>}
+          {["signin", "register", "forgot", "google-register"].includes(mode) && (
+              <Field label="Email">
+                <input
+                    type="email"
+                    {...bind("email")}
+                    required
+                    readOnly={mode === "google-register"}
+                />
+              </Field>
+          )}
           {["reset", "verify", "accept"].includes(mode) && <Field label="Token" hint="Paste it or open the link from the email"><input {...bind("token")} required /></Field>}
           {["signin", "register", "accept"].includes(mode) && <Field label="Password" hint={mode !== "signin" ? "At least 10 characters" : undefined}><input type="password" {...bind("password")} required /></Field>}
           {mode === "reset" && <Field label="New password" hint="At least 10 characters"><input type="password" {...bind("newPassword")} required /></Field>}
           <button disabled={st.busy}>{MODES.find((m) => m[0] === mode)[1]}</button>
         </form>
+        {["signin", "register"].includes(mode) && (
+            <button
+                type="button"
+                className="ghost"
+                onClick={googleLogin}
+            >
+              Continue with Google
+            </button>
+        )}
         <div className="stack" style={{ marginTop: 12 }}>
           <ErrorBox error={st.error} />
           <Notice tone="ok">{message}</Notice>

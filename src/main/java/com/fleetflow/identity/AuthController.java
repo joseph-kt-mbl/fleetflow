@@ -1,5 +1,7 @@
 package com.fleetflow.identity;
-
+import com.fleetflow.common.Errors;
+import jakarta.servlet.http.HttpSession;
+import org.springframework.web.bind.annotation.GetMapping;
 import com.fleetflow.identity.AuthService.RegistrationOutcome;
 import com.fleetflow.identity.EmailVerificationDtos.RegistrationPending;
 import com.fleetflow.identity.IdentityDtos.LoginRequest;
@@ -74,6 +76,49 @@ public class AuthController {
         }
     }
 
+    @PostMapping("/oauth/exchange")
+    public LoginResponse exchangeOAuthCode(
+            @Valid @RequestBody IdentityDtos.OAuthExchangeRequest request
+    ) {
+        return auth.exchangeOAuthCode(request.code());
+    }
+
+    @GetMapping("/oauth/registration-details")
+    public OAuthRegistrationDetails oauthRegistrationDetails(
+            HttpSession session
+    ) {
+        String email = (String) session.getAttribute("google_registration_email");
+        String name = (String) session.getAttribute("google_registration_name");
+
+        if (email == null || name == null) {
+            throw new Errors.Unauthorized("No pending Google registration");
+        }
+
+        return new OAuthRegistrationDetails(email, name);
+    }
+
+    public record OAuthRegistrationDetails(String email, String name) {}
+
+    @PostMapping("/oauth/register-company")
+    public LoginResponse registerCompanyWithGoogle(
+            @Valid @RequestBody IdentityDtos.GoogleRegisterCompanyRequest request,
+            HttpSession session
+    ) {
+        String subject = (String) session.getAttribute("google_registration_subject");
+        String email = (String) session.getAttribute("google_registration_email");
+
+        if (subject == null || email == null) {
+            throw new Errors.Unauthorized("No pending Google registration");
+        }
+
+        LoginResponse response = auth.registerCompanyWithGoogle(request, subject, email);
+
+        session.removeAttribute("google_registration_subject");
+        session.removeAttribute("google_registration_email");
+        session.removeAttribute("google_registration_name");
+
+        return response;
+    }
     /** Sign out everywhere: ends every session of the current user. */
     @PostMapping("/logout-all")
     @ResponseStatus(HttpStatus.NO_CONTENT)

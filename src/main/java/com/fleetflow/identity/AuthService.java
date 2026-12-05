@@ -1,8 +1,18 @@
 package com.fleetflow.identity;
 
-import com.fleetflow.common.audit.AuditService;
+import java.time.Instant;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import com.fleetflow.common.Errors;
 import com.fleetflow.common.SequenceService;
+import com.fleetflow.common.audit.AuditService;
 import com.fleetflow.identity.IdentityDtos.LoginRequest;
 import com.fleetflow.identity.IdentityDtos.LoginResponse;
 import com.fleetflow.identity.IdentityDtos.MeResponse;
@@ -10,14 +20,6 @@ import com.fleetflow.identity.IdentityDtos.RegisterCompanyRequest;
 import com.fleetflow.security.CurrentUser;
 import com.fleetflow.security.JwtService;
 import com.fleetflow.security.Role;
-import java.time.Instant;
-import java.util.List;
-import java.util.Locale;
-import java.util.UUID;
-import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AuthService {
@@ -34,17 +36,21 @@ public class AuthService {
     private final SessionProperties sessionProps;
     private final EmailVerificationService emailVerification;
     private final EmailVerificationProperties verificationProps;
+    private final OAuthLoginGrantService oauthLoginGrants;
+    private final OAuthAccountRepository oauthAccounts;
 
     /** Result of a registration: either tokens (workspace active) or a pending-verification notice (login == null). */
     public record RegistrationOutcome(LoginResponse login, UUID tenantId, String email) {}
 
     public AuthService(AppUserRepository users, TenantRepository tenants, MembershipRepository memberships,
-                       PasswordEncoder encoder, JwtService jwt, SequenceService sequences, AuditService audit,
+                       PasswordEncoder encoder, JwtService jwt,OAuthLoginGrantService oauthLoginGrants,OAuthAccountRepository oauthAccounts, SequenceService sequences, AuditService audit,
                        SessionService sessionService, AuthSessionRepository sessions,
                        RefreshTokenRepository refreshTokens, SessionProperties sessionProps,
                        EmailVerificationService emailVerification, EmailVerificationProperties verificationProps) {
         this.users = users; this.tenants = tenants; this.memberships = memberships;
-        this.encoder = encoder; this.jwt = jwt; this.sequences = sequences; this.audit = audit;
+        this.encoder = encoder; this.jwt = jwt; this.oauthLoginGrants = oauthLoginGrants;
+        this.oauthAccounts = oauthAccounts;
+        this.sequences = sequences; this.audit = audit;
         this.sessionService = sessionService; this.sessions = sessions;
         this.refreshTokens = refreshTokens; this.sessionProps = sessionProps;
         this.emailVerification = emailVerification; this.verificationProps = verificationProps;
@@ -81,12 +87,72 @@ public class AuthService {
         }
         return new RegistrationOutcome(loginFor(user, tenant.getId()), tenant.getId(), email);
     }
+    @Transactional
+    public LoginResponse registerCompanyWithGoogle(
+            IdentityDtos.GoogleRegisterCompanyRequest r,
+            String googleSubject,
+            String googleEmail
+    ) {
+        String email = normalizeEmail(googleEmail);
+
+        if (users.findByEmail(email).isPresent()) {
+            throw new Errors.Conflict(
+                    "An account with this email already exists. Please sign in instead."
+            );
+        }
+
+        if (oauthAccounts.findByProviderAndProviderSubject(
+                OAuthProvider.GOOGLE, googleSubject).isPresent()) {
+            throw new Errors.Conflict("This Google account is already registered.");
+        }
+
+        AppUser user = new AppUser(
+                email,
+                r.ownerName().trim(),
+                null,
+                false
+        );
+        user.markEmailVerified(Instant.now());
+        user = users.save(user);
+
+        oauthAccounts.save(new OAuthAccount(
+                user,
+                OAuthProvider.GOOGLE,
+                googleSubject
+        ));
+
+        Tenant tenant = new Tenant(
+                r.companyName().trim(),
+                r.contactEmail(),
+                r.contactPhone()
+        );
+        tenant = tenants.save(tenant);
+
+        sequences.initFor(tenant.getId());
+        memberships.save(new Membership(
+                tenant.getId(),
+                user.getId(),
+                Role.COMPANY_OWNER
+        ));
+
+        audit.record(
+                tenant.getId(),
+                user.getId(),
+                "TENANT_CREATED",
+                "Tenant",
+                tenant.getId(),
+                tenant.getName()
+        );
+
+        return loginFor(user, tenant.getId());
+    }
 
     /** UC-02: authenticate and (if possible) establish the tenant context. Starts a new session. */
     @Transactional
     public LoginResponse login(LoginRequest r) {
         AppUser user = users.findByEmail(normalizeEmail(r.email()))
                 .filter(u -> u.getStatus() == UserStatus.ACTIVE)
+                .filter(u -> u.getPasswordHash() != null)
                 .filter(u -> encoder.matches(r.password(), u.getPasswordHash()))
                 .orElseThrow(() -> new Errors.Unauthorized("Invalid credentials"));
         List<MemberOf> mine = memberships.activeFor(user.getId());
@@ -197,4 +263,18 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public List<MemberOf> myWorkspaces(CurrentUser me) { return memberships.activeFor(me.userId()); }
+    @Transactional
+    public LoginResponse exchangeOAuthCode(String code) {
+        AppUser user = oauthLoginGrants.consume(code)
+                .filter(u -> u.getStatus() == UserStatus.ACTIVE)
+                .orElseThrow(() -> new Errors.Unauthorized("Invalid or expired OAuth code"));
+
+        List<MemberOf> mine = memberships.activeFor(user.getId());
+
+        if (mine.size() != 1) {
+            throw new Errors.Unauthorized("User does not have exactly one active workspace");
+        }
+
+        return loginFor(user, mine.get(0).tenantId());
+    }
 }

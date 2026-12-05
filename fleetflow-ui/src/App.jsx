@@ -1,5 +1,5 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { get, getCalls, getLogin, post, setLogin, signOut, subscribe } from "./api.js";
+import { useEffect, useState, useSyncExternalStore,useRef } from "react";
+import { api,get, getCalls, getLogin, post, setLogin, signOut, subscribe } from "./api.js";
 import { Badge, ErrorBox, Panel, useAction, useLoad } from "./ui.jsx";
 import Auth from "./pages/Auth.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
@@ -93,12 +93,43 @@ function Workspaces({ login }) {
     </div>
   );
 }
+function OAuthCallback() {
+  const [error, setError] = useState("");
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    const code = new URLSearchParams(window.location.search).get("code");
 
+    if (!code) {
+      setError("Missing Google login code.");
+      return;
+    }
+
+    api("POST", "/auth/oauth/exchange", { code }, { auth: false })
+        .then((response) => {
+          setLogin(response);
+          window.history.replaceState({}, "", "/");
+        })
+        .catch((err) => {
+          setError(err.message || "Google sign in failed.");
+        });
+  }, []);
+
+  return (
+      <div className="auth">
+        <Panel title="Google sign in">
+          {error || "Completing Google sign in..."}
+        </Panel>
+      </div>
+  );
+}
 export default function App() {
   const login = useSyncExternalStore(subscribe, getLogin);
   const [page, setPage] = useState("dashboard");
   let body;
-  if (!login) body = <Auth />;
+  if (window.location.pathname === "/oauth/callback") body = <OAuthCallback />;
+  else if (!login) body = <Auth />;
   else if (!login.tenantId && login.platformAdmin) body = <Platform />;
   else if (!login.tenantId) body = <Workspaces login={login} />;
   else {

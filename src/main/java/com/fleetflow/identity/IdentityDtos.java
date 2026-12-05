@@ -20,6 +20,13 @@ public final class IdentityDtos {
             @NotBlank @Email @Size(max = 254) String ownerEmail,
             @NotBlank @Size(min = 10, max = 100) String password) {}
 
+    public record GoogleRegisterCompanyRequest(
+            @NotBlank @Size(max = 150) String companyName,
+            @Email @Size(max = 254) String contactEmail,
+            @Size(max = 40) String contactPhone,
+            @NotBlank @Size(max = 150) String ownerName
+    ) {}
+
     public record LoginRequest(@NotBlank @Email String email, @NotBlank String password, UUID tenantId) {}
 
     public record SelectTenantRequest(@NotNull UUID tenantId) {}
@@ -57,4 +64,8 @@ public final class IdentityDtos {
     }
 
     public record MeResponse(UUID userId, String email, String name, UUID tenantId, Role role, boolean platformAdmin) {}
+    public record OAuthExchangeRequest(
+            @NotBlank String code
+    ) {}
+
 }
