@@ -77,3 +77,14 @@ fleetflow:
     link-template: ${INVITATION_LINK_TEMPLATE:http://localhost:3000/accept-invitation?token=%s}
   frontend:
     url: ${FRONTEND_URL:http://localhost:3000}
+  rate-limit:
+    enabled: true
+    window: 1m
+    login-max: 10
+    refresh-max: 30
+    forgot-password-max: 5
+    reset-password-max: 10
+    register-max: 10
+    verification-max: 10
+    invitation-max: 20
+    oauth-max: 20
