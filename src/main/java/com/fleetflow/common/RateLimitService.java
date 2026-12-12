@@ -1,28 +1,17 @@
 package com.fleetflow.common;
 
 import java.time.Instant;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.stereotype.Component;
 
-/** Small in-memory fixed-window rate limiter (per app instance). Keyed by bucket + client IP. */
+/** Fixed-window rate limiter. Storage is delegated to {@link RateLimitStore}. */
 @Component
 public class RateLimitService {
-    private static final class Window {
-        volatile long windowStartEpochSec;
-        final AtomicInteger count = new AtomicInteger();
-
-        Window(long windowStartEpochSec) {
-            this.windowStartEpochSec = windowStartEpochSec;
-        }
-    }
-
     private final RateLimitProperties props;
-    private final Map<String, Window> windows = new ConcurrentHashMap<>();
+    private final RateLimitStore store;
 
-    public RateLimitService(RateLimitProperties props) {
+    public RateLimitService(RateLimitProperties props, RateLimitStore store) {
         this.props = props;
+        this.store = store;
     }
 
     public boolean isEnabled() {
@@ -35,28 +24,14 @@ public class RateLimitService {
         long windowSeconds = Math.max(1, props.window().toSeconds());
         long now = Instant.now().getEpochSecond();
         long currentWindow = now - (now % windowSeconds);
-        String mapKey = bucket + "|" + key;
-        Window w = windows.computeIfAbsent(mapKey, k -> new Window(currentWindow));
-        synchronized (w) {
-            if (w.windowStartEpochSec != currentWindow) {
-                w.windowStartEpochSec = currentWindow;
-                w.count.set(0);
-            }
-            int next = w.count.incrementAndGet();
-            if (next > maxPerWindow) {
-                long retryAfter = (w.windowStartEpochSec + windowSeconds) - now;
-                // opportunistic cleanup of stale entries when map grows
-                if (windows.size() > 10_000) cleanup(now, windowSeconds);
-                return Math.max(1, retryAfter);
-            }
-            if (windows.size() > 10_000) cleanup(now, windowSeconds);
-            return 0;
-        }
-    }
+        long retryAfterWindowReset = Math.max(1, (currentWindow + windowSeconds) - now);
 
-    private void cleanup(long nowEpochSec, long windowSeconds) {
-        long cutoff = nowEpochSec - (windowSeconds * 2);
-        windows.entrySet().removeIf(e -> e.getValue().windowStartEpochSec < cutoff);
+        RateLimitStore.Consumption c = store.incrementAndGet(bucket, key, currentWindow, windowSeconds);
+        if (c.count() > maxPerWindow) {
+            long retryAfter = c.retryAfterSeconds() > 0 ? c.retryAfterSeconds() : retryAfterWindowReset;
+            return Math.max(1, retryAfter);
+        }
+        return 0;
     }
 
     public RateLimitProperties props() {

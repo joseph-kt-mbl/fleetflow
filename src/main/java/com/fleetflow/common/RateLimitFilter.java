@@ -1,18 +1,18 @@
 package com.fleetflow.common;
 
-import java.io.IOException;
-import java.time.Instant;
-
-import org.slf4j.MDC;
-import org.springframework.core.Ordered;
-import org.springframework.core.annotation.Order;
-import org.springframework.stereotype.Component;
-import org.springframework.web.filter.OncePerRequestFilter;
-
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.time.Instant;
+import org.slf4j.MDC;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Narrow rate limit for abuse-prone public endpoints (login/refresh/password reset/registration/invitation accept).
@@ -21,10 +21,14 @@ import jakarta.servlet.http.HttpServletResponse;
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 1)
 public class RateLimitFilter extends OncePerRequestFilter {
-    private final RateLimitService rateLimits;
+    private static final Logger log = LoggerFactory.getLogger(RateLimitFilter.class);
 
-    public RateLimitFilter(RateLimitService rateLimits) {
+    private final RateLimitService rateLimits;
+    private final ClientIpResolver clientIpResolver;
+
+    public RateLimitFilter(RateLimitService rateLimits, ClientIpResolver clientIpResolver) {
         this.rateLimits = rateLimits;
+        this.clientIpResolver = clientIpResolver;
     }
 
     @Override
@@ -40,14 +44,25 @@ public class RateLimitFilter extends OncePerRequestFilter {
             chain.doFilter(request, response);
             return;
         }
-        int max = maxFor(bucket);
-        String clientIp = clientIp(request, response);
-        if (clientIp == null) {
+        String clientIp;
+        try {
+            clientIp = clientIpResolver.resolve(request);
+        } catch (ClientIpResolutionException e) {
+            log.warn("Rejecting rate-limited request: {}", e.getMessage());
+            rejectIpUnavailable(response);
             return;
         }
-        long retryAfter = rateLimits.tryConsume(bucket, clientIp, max);
+        int max = maxFor(bucket);
+        long retryAfter;
+        try {
+            retryAfter = rateLimits.tryConsume(bucket, clientIp, max);
+        } catch (RateLimitUnavailableException e) {
+            log.warn("Rate limit storage unavailable; rejecting request to protected endpoint");
+            rejectStoreUnavailable(response);
+            return;
+        }
         if (retryAfter > 0) {
-            reject(response, retryAfter);
+            rejectRateLimited(response, retryAfter);
             return;
         }
         chain.doFilter(request, response);
@@ -95,38 +110,29 @@ public class RateLimitFilter extends OncePerRequestFilter {
         };
     }
 
-    // private static String clientIp(HttpServletRequest request) {
-    //     // String forwarded = request.getHeader("X-Forwarded-For");
-    //     // if (forwarded != null && !forwarded.isBlank()) {
-    //     //     String first = forwarded.split(",")[0].trim();
-    //     //     if (!first.isEmpty()) return first;
-    //     // }
-    //     // String realIp = request.getHeader("X-Real-IP");
-    //     // if (realIp != null && !realIp.isBlank()) return realIp.trim();
-    //     return request.getRemoteAddr() == null ? "unknown" : request.getRemoteAddr();
-    // }
-    private static String clientIp(HttpServletRequest request,
-                               HttpServletResponse response) throws IOException {
-        String ip = request.getRemoteAddr();
-
-        if (ip == null || ip.isBlank()) {
-            response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
-            response.setContentType("application/json");
-            response.getWriter().write(
-                    "{\"message\":\"Unable to determine client IP\"}"
-            );
-            return null;
-        }
-
-        return ip;
-    }
-
-    private static void reject(HttpServletResponse response, long retryAfterSeconds) throws IOException {
+    private static void rejectRateLimited(HttpServletResponse response, long retryAfterSeconds) throws IOException {
         response.setStatus(429);
         response.setContentType("application/json");
         response.setHeader("Retry-After", String.valueOf(retryAfterSeconds));
+        writeError(response, "RATE_LIMIT_EXCEEDED", "Too many requests; try again later.");
+    }
+
+    private static void rejectIpUnavailable(HttpServletResponse response) throws IOException {
+        response.setStatus(400);
+        response.setContentType("application/json");
+        writeError(response, "CLIENT_IP_UNAVAILABLE", "Client IP could not be determined");
+    }
+
+    private static void rejectStoreUnavailable(HttpServletResponse response) throws IOException {
+        response.setStatus(503);
+        response.setContentType("application/json");
+        response.setHeader("Retry-After", "5");
+        writeError(response, "RATE_LIMIT_UNAVAILABLE", "Rate limiting is temporarily unavailable; try again later.");
+    }
+
+    private static void writeError(HttpServletResponse response, String code, String message) throws IOException {
         String cid = MDC.get("correlationId");
-        String body = "{\"code\":\"RATE_LIMIT_EXCEEDED\",\"message\":\"Too many requests; try again later.\","
+        String body = "{\"code\":\"" + code + "\",\"message\":\"" + message + "\","
                 + "\"correlationId\":" + json(cid) + ",\"timestamp\":\"" + Instant.now() + "\",\"details\":[]}";
         response.getWriter().write(body);
     }

@@ -1,6 +1,11 @@
 spring:
   application:
     name: fleetflow
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
   datasource:
     # Default: in-memory H2 (PostgreSQL mode) so the app runs with zero setup.
     # For PostgreSQL set DB_URL / DB_USER / DB_PASSWORD (see docker-compose.yml).
@@ -90,3 +95,7 @@ fleetflow:
     verification-max: 10
     invitation-max: 20
     oauth-max: 20
+    client-ip:
+      strategy: ${FLEETFLOW_RATE_LIMIT_CLIENT_IP_STRATEGY:direct}
+      # Trusted proxy addresses/CIDRs (used only when strategy=trusted-proxy).
+      # trusted-proxies: ["10.0.0.0/8"]

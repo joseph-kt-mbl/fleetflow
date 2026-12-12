@@ -1,4 +1,3 @@
-
 package com.fleetflow;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -8,6 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import com.fleetflow.common.RateLimitProperties;
 import com.fleetflow.common.RateLimitService;
+import com.fleetflow.common.RateLimitStore;
 
 class RateLimitServiceTest {
 
@@ -19,7 +19,7 @@ class RateLimitServiceTest {
                 2, 30, 5, 10, 10, 10, 20, 20
         );
 
-        RateLimitService svc = new RateLimitService(props);
+        RateLimitService svc = new RateLimitService(props, new InMemoryStore());
 
         assertEquals(0, svc.tryConsume("login", "1.2.3.4", 2));
         assertEquals(0, svc.tryConsume("login", "1.2.3.4", 2));
@@ -40,9 +40,21 @@ class RateLimitServiceTest {
                 1, 1, 1, 1, 1, 1, 1, 1
         );
 
-        RateLimitService svc = new RateLimitService(props);
+        RateLimitService svc = new RateLimitService(props, new InMemoryStore());
 
         assertEquals(0, svc.tryConsume("login", "ip", 1));
         assertEquals(0, svc.tryConsume("login", "ip", 1));
+    }
+
+    private static final class InMemoryStore implements RateLimitStore {
+        private final java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicLong> counts =
+                new java.util.concurrent.ConcurrentHashMap<>();
+
+        @Override
+        public Consumption incrementAndGet(String bucket, String identity, long windowStartEpochSec, long ttlSeconds) {
+            String key = bucket + "|" + identity + "|" + windowStartEpochSec;
+            long count = counts.computeIfAbsent(key, k -> new java.util.concurrent.atomic.AtomicLong()).incrementAndGet();
+            return new Consumption(count, ttlSeconds);
+        }
     }
 }
