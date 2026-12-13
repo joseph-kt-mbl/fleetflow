@@ -9,10 +9,11 @@ const BASE = (import.meta.env.VITE_API_BASE || "") + "/api/v1";
 const KEY = "ff_login";
 
 export class ApiError extends Error {
-  constructor(status, data) {
+  constructor(status, data, retryAfter = null) {
     super((data && data.message) || `HTTP ${status}`);
     this.status = status;
     this.data = data;
+    this.retryAfter = retryAfter;
   }
 }
 
@@ -52,17 +53,27 @@ async function send(method, path, body, token) {
   try {
     res = await fetch(BASE + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch (e) {
-    calls = [{ id: ++seq, at: new Date(), method, path, status: 0, ms: 0, request: body, response: String(e), authed: !!token }, ...calls].slice(0, 100);
+    calls = [{ id: ++seq, at: new Date(), method, path, status: 0, ms: 0, request: body, response: String(e), retryAfter: null, authed: !!token }, ...calls].slice(0, 100);
     notify();
     throw new ApiError(0, { code: "NETWORK", message: "Cannot reach the backend. Is it running on port 8080?" });
   }
   const text = await res.text();
   let data = null;
   if (text) { try { data = JSON.parse(text); } catch { data = text; } }
+  const retryAfter = parseRetryAfter(res.headers.get("Retry-After"));
   calls = [{ id: ++seq, at: new Date(), method, path, status: res.status, ms: Math.round(performance.now() - started),
-    request: body, response: data, authed: !!token }, ...calls].slice(0, 100);
+    request: body, response: data, retryAfter, authed: !!token }, ...calls].slice(0, 100);
   notify();
-  return { ok: res.ok, status: res.status, data };
+  return { ok: res.ok, status: res.status, data, retryAfter };
+}
+
+function parseRetryAfter(value) {
+  // Retry-After is either delta-seconds or an HTTP date; our backend sends seconds.
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (/^\d+$/.test(trimmed)) return Number(trimmed);
+  const at = Date.parse(trimmed);
+  return Number.isNaN(at) ? null : Math.max(0, Math.ceil((at - Date.now()) / 1000));
 }
 
 let refreshing = null;
@@ -87,7 +98,7 @@ export async function api(method, path, body, opts = {}) {
   if (r.status === 401 && auth && login && login.refreshToken && (await refreshSession())) {
     r = await send(method, path, body, login.accessToken);
   }
-  if (!r.ok) throw new ApiError(r.status, r.data);
+  if (!r.ok) throw new ApiError(r.status, r.data, r.retryAfter);
   return r.data;
 }
 

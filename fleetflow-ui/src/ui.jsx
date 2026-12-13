@@ -33,9 +33,17 @@ export function Notice({ children, tone = "info" }) {
 export function ErrorBox({ error }) {
   if (!error) return null;
   const d = error.data || {};
+  const rateLimited = error.status === 429 || d.code === "RATE_LIMIT_EXCEEDED";
+  const unavailable = d.code === "RATE_LIMIT_UNAVAILABLE";
   return (
     <div className="notice bad">
       <strong>{error.status ? `${error.status} ` : ""}{d.code || "ERROR"}</strong> {d.message || error.message}
+      {rateLimited && <div className="muted">
+        {error.retryAfter > 0
+          ? `Too many attempts. Try again in ${error.retryAfter} second${error.retryAfter === 1 ? "" : "s"}.`
+          : "Too many attempts. Wait a moment before trying again."}
+      </div>}
+      {unavailable && <div className="muted">The rate limiter is temporarily unavailable, so this request was blocked. Try again shortly.</div>}
       {Array.isArray(d.details) && d.details.length > 0 && <ul>{d.details.map((x, i) => <li key={i}>{x}</li>)}</ul>}
       {d.correlationId && <div className="muted">correlation id {d.correlationId}</div>}
     </div>

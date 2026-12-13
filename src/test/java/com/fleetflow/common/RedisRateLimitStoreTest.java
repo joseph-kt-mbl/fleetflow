@@ -1,11 +1,13 @@
 package com.fleetflow.common;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -62,7 +64,7 @@ class RedisRateLimitStoreTest {
         RedisRateLimitStore store = newStore();
 
         store.incrementAndGet("login", "expire-me", 3000, 1);
-        String key = "rate-limit:login:expire-me:3000";
+        String key = "rate-limit:5:login:9:expire-me:3000";
 
         // wait for Redis TTL expiry
         Thread.sleep(1500);
@@ -98,6 +100,52 @@ class RedisRateLimitStoreTest {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    @Test
+    void rejectsBlankOrNullPartsWithoutWritingAKey() {
+        RedisRateLimitStore store = newStore();
+
+        assertThrows(RateLimitUnavailableException.class, () -> store.incrementAndGet("  ", "1.2.3.4", 5000, 60));
+        assertThrows(RateLimitUnavailableException.class, () -> store.incrementAndGet(null, "1.2.3.4", 5000, 60));
+        assertThrows(RateLimitUnavailableException.class, () -> store.incrementAndGet("login", "  ", 6000, 60));
+        assertThrows(RateLimitUnavailableException.class, () -> store.incrementAndGet("login", null, 6000, 60));
+
+        // No placeholder ("unknown") counters were created.
+        assertEquals(Set.of(), storeStringRedisTemplate().keys("rate-limit:*1.2.3.4:5000"));
+        assertEquals(Set.of(), storeStringRedisTemplate().keys("rate-limit:*:6000"));
+    }
+
+    @Test
+    void rejectsOverlongPartsWithoutTruncating() {
+        RedisRateLimitStore store = newStore();
+        String tooLong = "x".repeat(201);
+
+        assertThrows(RateLimitUnavailableException.class, () -> store.incrementAndGet(tooLong, "1.2.3.4", 7000, 60));
+        assertThrows(RateLimitUnavailableException.class, () -> store.incrementAndGet("login", tooLong, 7000, 60));
+
+        assertEquals(Set.of(), storeStringRedisTemplate().keys("rate-limit:*:7000"));
+    }
+
+    @Test
+    void lengthPrefixKeepsKeysUnambiguousWhenPartsContainTheDelimiter() {
+        RedisRateLimitStore store = newStore();
+
+        // Naive "bucket:identity" concatenation would make these collide into one counter.
+        RateLimitStore.Consumption first = store.incrementAndGet("login", "a:b", 8000, 60);
+        RateLimitStore.Consumption second = store.incrementAndGet("login:a", "b", 8000, 60);
+
+        assertEquals(1, first.count());
+        assertEquals(1, second.count(), "different bucket/identity tuples must never share a counter");
+    }
+
+    @Test
+    void handlesIpv6Identities() {
+        RedisRateLimitStore store = newStore();
+
+        assertEquals(1, store.incrementAndGet("login", "2001:db8::1", 9000, 60).count());
+        assertEquals(2, store.incrementAndGet("login", "2001:db8::1", 9000, 60).count());
+        assertEquals(1, store.incrementAndGet("login", "2001:db8::2", 9000, 60).count());
     }
 
     private static RedisRateLimitStore newStore() {

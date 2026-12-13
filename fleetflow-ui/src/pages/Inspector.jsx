@@ -43,7 +43,7 @@ function Log() {
           ))}
         </div>
         {shown && <div>
-          <p className="mono">{shown.method} {shown.path} {shown.authed ? "(with bearer token)" : "(no token)"}</p>
+          <p className="mono">{shown.method} {shown.path} {shown.authed ? "(with bearer token)" : "(no token)"}{shown.retryAfter ? ` · retry-after ${shown.retryAfter}s` : ""}</p>
           <h3>Request</h3><Json value={shown.request === undefined ? "(no body)" : shown.request} />
           <h3>Response</h3><Json value={shown.response === null ? "(empty)" : shown.response} />
         </div>}

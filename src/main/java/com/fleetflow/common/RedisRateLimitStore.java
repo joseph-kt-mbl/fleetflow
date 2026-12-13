@@ -15,6 +15,7 @@ public class RedisRateLimitStore implements RateLimitStore {
     private static final Logger log = LoggerFactory.getLogger(RedisRateLimitStore.class);
 
     private static final String KEY_PREFIX = "rate-limit:";
+    private static final int MAX_KEY_PART_LENGTH = 200;
 
     // Atomically increments the counter for the current fixed window.
     // KEYS[1] = counter key (includes clock-aligned window start)
@@ -38,7 +39,10 @@ public class RedisRateLimitStore implements RateLimitStore {
 
     @Override
     public Consumption incrementAndGet(String bucket, String identity, long windowStartEpochSec, long ttlSeconds) {
-        String key = KEY_PREFIX + sanitize(bucket) + ":" + sanitize(identity) + ":" + windowStartEpochSec;
+        String bucketPart = requireKeyPart("bucket", bucket);
+        String identityPart = requireKeyPart("identity", identity);
+        String key = KEY_PREFIX + bucketPart.length() + ":" + bucketPart + ":"
+                + identityPart.length() + ":" + identityPart + ":" + windowStartEpochSec;
         try {
             List<?> result = redis.execute(SCRIPT, List.of(key), String.valueOf(Math.max(1, ttlSeconds)));
             if (result == null || result.size() < 2) {
@@ -63,11 +67,14 @@ public class RedisRateLimitStore implements RateLimitStore {
         return Long.parseLong(String.valueOf(value));
     }
 
-    private static String sanitize(String value) {
-        if (value == null || value.isBlank()) return "unknown";
-        // keep keys readable and bounded; bucket/identity are controlled/internal values
+    private static String requireKeyPart(String name, String value) {
+        if (value == null || value.isBlank()) {
+            throw new RateLimitUnavailableException("Invalid rate-limit key: " + name + " is blank", null);
+        }
         String v = value.trim();
-        if (v.length() > 200) v = v.substring(0, 200);
+        if (v.length() > MAX_KEY_PART_LENGTH) {
+            throw new RateLimitUnavailableException("Invalid rate-limit key: " + name + " is too long", null);
+        }
         return v;
     }
 }
