@@ -8,7 +8,7 @@ const backend = process.env.BACKEND_URL || "http://localhost:8080";
 export default defineConfig({
   plugins: [react()],
   server: {
-    port: 3000,
+    port: 3001,
     proxy: {
       "/api": { target: backend, changeOrigin: true },
       "/actuator": { target: backend, changeOrigin: true },

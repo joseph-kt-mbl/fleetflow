@@ -79,9 +79,11 @@ public interface InvoiceRepository extends JpaRepository<Invoice, UUID> {
        JOIN Customer c ON c.id = s.customerId
        JOIN Tenant t ON t.id = c.tenantId
        WHERE i.id = :invoiceId
+         AND c.tenantId = :tenantId
 """)
 Optional<InvoiceExportData> findInvoiceExportData(
-        @Param("invoiceId") UUID invoiceId
+        @Param("invoiceId") UUID invoiceId,
+        @Param("tenantId") UUID tenantId
 );
 
 @Query("""

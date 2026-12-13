@@ -46,7 +46,7 @@ public class OAuthLoginSuccessHandler implements AuthenticationSuccessHandler {
 
         if (!(authentication.getPrincipal() instanceof OidcUser oidcUser)
                 || !Boolean.TRUE.equals(oidcUser.getClaim("email_verified"))) {
-            response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
+            redirectToLogin(response, "failed");
             return;
         }
 
@@ -75,9 +75,12 @@ public class OAuthLoginSuccessHandler implements AuthenticationSuccessHandler {
                 .findByProviderAndProviderSubject(OAuthProvider.GOOGLE, subject)
                 .orElse(null);
         log.info("Google account linked: {}", account != null);
-        if (account == null
-                || account.getUser().getStatus() != UserStatus.ACTIVE) {
-            response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
+        if (account == null) {
+            redirectToLogin(response, "unlinked");
+            return;
+        }
+        if (account.getUser().getStatus() != UserStatus.ACTIVE) {
+            redirectToLogin(response, "inactive");
             return;
         }
 
@@ -92,5 +95,16 @@ public class OAuthLoginSuccessHandler implements AuthenticationSuccessHandler {
                 .toUriString();
 
         response.sendRedirect(redirectUrl);
+    }
+
+    /** Sends the browser back to the app's sign-in page with a reason instead of a Whitelabel 401. */
+    private void redirectToLogin(HttpServletResponse response, String reason) throws IOException {
+        String url = UriComponentsBuilder
+                .fromUriString(frontendUrl)
+                .path("/login")
+                .queryParam("oauth", reason)
+                .build()
+                .toUriString();
+        response.sendRedirect(url);
     }
 }
