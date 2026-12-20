@@ -22,6 +22,7 @@
 - Shipment lifecycle changes go only through `ShipmentService.applyTransition` (validates transition, writes status history, publishes event). Repeating the current driver status is treated as a safe no-op. See `shipment/ShipmentStatus`.
 - Dispatch assignment locks rows in fixed order shipment -> driver -> vehicle (`PESSIMISTIC_WRITE`) and enforces availability/licence/capacity/overlap; identical retry returns existing assignment (`dispatch/DispatchService`).
 - Schema is Flyway-owned (`spring.jpa.hibernate.ddl-auto=none`, migrations in `src/main/resources/db/migration` V1-V3). Do not rely on Hibernate DDL.
+- Rate limiting uses Redis, but falls back to an in-memory fixed-window store when Redis is unavailable (best effort, per instance; breaker opens after 3 failures for 30s). Set `FLEETFLOW_RATE_LIMIT_FALLBACK_ENABLED=false` to fail closed with 503 instead. Invalid keys never fall back. See `common/RateLimitConfiguration`. 
 
 ## Config / runtime quirks
 - Default profile runs on in-memory H2 (PostgreSQL mode) with zero setup. `application-docker.yml` / `application-local.yml` configure Postgres; docker compose sets `SPRING_PROFILES_ACTIVE=docker`.

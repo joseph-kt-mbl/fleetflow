@@ -43,6 +43,7 @@ docker compose up --build                 # PostgreSQL + app on :8080
 | `FLEETFLOW_JWT_SECRET` | HS256 signing secret, >= 32 bytes. **Change it.** |
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | PostgreSQL connection (default: H2) |
 | `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | Redis connection used for rate limiting; `docker compose` requires `REDIS_PASSWORD` |
+| `FLEETFLOW_RATE_LIMIT_FALLBACK_ENABLED` | keep rate limiting with an in-memory store while Redis is down (default `true`; `false` fails closed with 503) |
 | `PLATFORM_ADMIN_EMAIL`, `PLATFORM_ADMIN_PASSWORD` | seeds the platform administrator |
 
 Health: `GET /actuator/health`.
