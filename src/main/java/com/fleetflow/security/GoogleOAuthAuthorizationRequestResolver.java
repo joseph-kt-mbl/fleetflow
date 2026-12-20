@@ -35,10 +35,20 @@ public class GoogleOAuthAuthorizationRequestResolver
 
         if (authorizationRequest != null
                 && request.getRequestURI().endsWith("/google")) {
-            String intent = "register".equals(request.getParameter("intent"))
-                    ? "register" : "login";
+            String intentParam = request.getParameter("intent");
+            String intent = "register".equals(intentParam) ? "register"
+                    : "link".equals(intentParam) ? "link" : "login";
 
-            request.getSession(true).setAttribute("oauth_intent", intent);
+            var session = request.getSession(true);
+            session.setAttribute("oauth_intent", intent);
+            if ("link".equals(intent)) {
+                String linkToken = request.getParameter("link_token");
+                if (linkToken != null && !linkToken.isBlank()) {
+                    session.setAttribute("oauth_link_token", linkToken);
+                }
+            } else {
+                session.removeAttribute("oauth_link_token");
+            }
         }
 
         return authorizationRequest;

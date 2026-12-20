@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { toast } from 'svelte-sonner';
-	import { getTenant, updateTenant } from '#lib/data';
+	import { getLinkedAccounts, getTenant, startGoogleLink, updateTenant } from '#lib/data';
 	import { qk } from '#lib/queries';
 	import { session } from '#lib/session.svelte';
 	import {
@@ -27,13 +28,21 @@
 
 	const queryClient = useQueryClient();
 
-	const canRead = $derived(can(session.role, 'tenant:update') || can(session.role, 'membership:manage'));
+	const canRead = $derived(
+		can(session.role, 'tenant:update') || can(session.role, 'membership:manage')
+	);
 	const canUpdate = $derived(can(session.role, 'tenant:update'));
 
 	const tenant = createQuery(() => ({
 		queryKey: qk.tenant,
 		queryFn: getTenant,
 		enabled: canRead
+	}));
+
+	const linkedAccounts = createQuery(() => ({
+		queryKey: ['me', 'oauth-accounts'],
+		queryFn: getLinkedAccounts,
+		enabled: Boolean(session.data?.accessToken)
 	}));
 
 	let name = $state('');
@@ -92,6 +101,78 @@
 			signingOutAll = false;
 		}
 	}
+
+	const oauthNotice = $derived.by(() => {
+		const code = page.url.searchParams.get('oauth');
+		if (code === 'linked') {
+			return {
+				tone: 'success' as const,
+				title: 'Google account connected',
+				message: 'You can now sign in to this FleetFlow account with Google.'
+			};
+		}
+		if (code === 'link_email_conflict') {
+			return {
+				tone: 'danger' as const,
+				title: 'Email already belongs to another account',
+				message:
+					'That Google email is the sign-in email for another FleetFlow account. Sign in to the account that owns that email and connect Google there.'
+			};
+		}
+		if (code === 'link_conflict') {
+			return {
+				tone: 'danger' as const,
+				title: 'Google account not linked',
+				message:
+					'That Google account is already linked to another FleetFlow account, or this account already has a different Google account linked.'
+			};
+		}
+		if (code === 'link_expired') {
+			return {
+				tone: 'warning' as const,
+				title: 'Link request expired',
+				message: 'The Google link request expired or was already used. Start the connection again.'
+			};
+		}
+		if (code === 'link_unverified') {
+			return {
+				tone: 'warning' as const,
+				title: 'Google email not verified',
+				message: 'Google did not confirm that email address. Verify it with Google, then try again.'
+			};
+		}
+		if (code === 'link_cancelled') {
+			return {
+				tone: 'neutral' as const,
+				title: 'Google linking cancelled',
+				message: 'No Google account was linked.'
+			};
+		}
+		if (code === 'link_failed') {
+			return {
+				tone: 'danger' as const,
+				title: 'Could not link Google account',
+				message: 'Google did not return an account we could link. Try again.'
+			};
+		}
+		return null;
+	});
+
+	const googleAccount = $derived(
+		(linkedAccounts.data ?? []).find((a) => a.provider === 'GOOGLE') ?? null
+	);
+	let linkingGoogle = $state(false);
+
+	async function connectGoogle() {
+		linkingGoogle = true;
+		try {
+			const result = await startGoogleLink();
+			window.location.assign(result.authorizationUrl);
+		} catch (err) {
+			toast.error(err instanceof Error ? err.message : 'Could not start Google linking');
+			linkingGoogle = false;
+		}
+	}
 </script>
 
 <svelte:head>
@@ -112,7 +193,15 @@
 
 <div class="grid gap-5 lg:grid-cols-3">
 	<div class="space-y-5 lg:col-span-2">
-		<Card title="Company details" description="Shown on records and used for workspace correspondence">
+		{#if oauthNotice}
+			<Alert tone={oauthNotice.tone} title={oauthNotice.title}>
+				{oauthNotice.message}
+			</Alert>
+		{/if}
+		<Card
+			title="Company details"
+			description="Shown on records and used for workspace correspondence"
+		>
 			{#if !canRead}
 				<Alert tone="neutral" icon="lock">
 					Your role cannot read company settings. Ask a company admin if something needs to change.
@@ -133,11 +222,27 @@
 							<Input id="tenant-name" bind:value={name} disabled={save.isPending} />
 						</Field>
 						<div class="grid gap-4 sm:grid-cols-2">
-							<Field label="Contact email" hint="Optional" error={fieldErrors.contactEmail} htmlFor="tenant-email">
-								<Input id="tenant-email" type="email" bind:value={contactEmail} disabled={save.isPending} placeholder="ops@company.com" />
+							<Field
+								label="Contact email"
+								hint="Optional"
+								error={fieldErrors.contactEmail}
+								htmlFor="tenant-email"
+							>
+								<Input
+									id="tenant-email"
+									type="email"
+									bind:value={contactEmail}
+									disabled={save.isPending}
+									placeholder="ops@company.com"
+								/>
 							</Field>
 							<Field label="Contact phone" hint="Optional" htmlFor="tenant-phone">
-								<Input id="tenant-phone" type="tel" bind:value={contactPhone} disabled={save.isPending} />
+								<Input
+									id="tenant-phone"
+									type="tel"
+									bind:value={contactPhone}
+									disabled={save.isPending}
+								/>
 							</Field>
 						</div>
 						{#if serverError}<ErrorState error={serverError} />{/if}
@@ -177,7 +282,9 @@
 							<dd class="mono mt-0.5 text-[11px] text-navy-400">{t.id}</dd>
 						</div>
 					</dl>
-					<p class="mt-4 text-[11.5px] text-navy-400">Your role can read these details but not change them.</p>
+					<p class="mt-4 text-[11.5px] text-navy-400">
+						Your role can read these details but not change them.
+					</p>
 				{/if}
 			{/if}
 		</Card>
@@ -187,8 +294,8 @@
 				<div>
 					<p class="text-[13px] font-medium text-navy-900">Sign out of all devices</p>
 					<p class="mt-0.5 max-w-md text-[11.5px] leading-relaxed text-navy-500">
-						Use this if a device was lost or you shared your password. Every refresh token for your account is
-						revoked; you will need to sign in again.
+						Use this if a device was lost or you shared your password. Every refresh token for your
+						account is revoked; you will need to sign in again.
 					</p>
 				</div>
 				<Button variant="danger-soft" size="sm" onclick={() => (signOutAllOpen = true)}>
@@ -211,7 +318,13 @@
 				</div>
 				<div class="flex items-center justify-between gap-3">
 					<dt class="text-navy-500">Role</dt>
-					<dd>{#if session.role}<Badge tone="brand" label={ROLE_LABEL[session.role]} dot={false} />{/if}</dd>
+					<dd>
+						{#if session.role}<Badge
+								tone="brand"
+								label={ROLE_LABEL[session.role]}
+								dot={false}
+							/>{/if}
+					</dd>
 				</div>
 			</dl>
 			{#if session.role}
@@ -219,6 +332,43 @@
 					{ROLE_DESCRIPTION[session.role]}
 				</p>
 			{/if}
+
+			<div class="mt-4 border-t border-navy-100 pt-4">
+				<p class="text-[12.5px] font-medium text-navy-900">Sign-in methods</p>
+				<p class="mt-0.5 text-[11.5px] leading-relaxed text-navy-500">
+					Connect Google to sign in faster. Your FleetFlow sign-in email stays the same.
+				</p>
+				<div
+					class="mt-3 flex items-center justify-between gap-3 rounded-lg border border-navy-200 px-3 py-2.5"
+				>
+					<div class="min-w-0">
+						<p class="text-[12.5px] font-medium text-navy-900">Google</p>
+						{#if linkedAccounts.isPending}
+							<p class="text-[11px] text-navy-400">Checking…</p>
+						{:else if googleAccount}
+							<p class="truncate text-[11px] text-navy-500">
+								Connected{googleAccount.providerEmail ? ` · ${googleAccount.providerEmail}` : ''}
+							</p>
+						{:else}
+							<p class="text-[11px] text-navy-400">Not connected</p>
+						{/if}
+					</div>
+					{#if googleAccount}
+						<Badge tone="success" label="Connected" dot={false} />
+					{:else}
+						<Button
+							variant="secondary"
+							size="sm"
+							onclick={connectGoogle}
+							loading={linkingGoogle}
+							disabled={linkingGoogle || linkedAccounts.isPending}
+						>
+							Connect Google
+						</Button>
+					{/if}
+				</div>
+			</div>
+
 			{#if can(session.role, 'membership:manage')}
 				<Button href="/app/team" variant="secondary" size="sm" class="mt-4 w-full">
 					<Icon name="users" size={14} /> Manage team
@@ -229,7 +379,12 @@
 		<Card title="Workspace access">
 			<div class="space-y-3">
 				{#each session.workspaces as workspace (workspace.tenantId)}
-					<div class="flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 {workspace.tenantId === session.tenantId ? 'border-brand-200 bg-brand-50' : 'border-navy-200'}">
+					<div
+						class="flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 {workspace.tenantId ===
+						session.tenantId
+							? 'border-brand-200 bg-brand-50'
+							: 'border-navy-200'}"
+					>
 						<div class="min-w-0">
 							<p class="truncate text-[12.5px] font-medium text-navy-900">{workspace.tenantName}</p>
 							<p class="text-[11px] text-navy-400">{ROLE_LABEL[workspace.role]}</p>
@@ -251,14 +406,16 @@
 					</div>
 				{/each}
 				{#if session.workspaces.length === 0}
-					<p class="text-[12px] text-navy-500">No workspace memberships were returned for this session.</p>
+					<p class="text-[12px] text-navy-500">
+						No workspace memberships were returned for this session.
+					</p>
 				{/if}
 			</div>
 		</Card>
 
 		<Alert tone="neutral" icon="info">
-			Account name and password changes are handled by email verification and password reset flows. Use the sign-in
-			page if you need to reset your password.
+			Password changes are handled by the sign-in page password reset flow. Changing your password
+			from an authenticated session is planned next.
 		</Alert>
 	</div>
 </div>
@@ -269,7 +426,12 @@
 	</Alert>
 	{#snippet footer()}
 		<Button variant="secondary" onclick={() => (signOutAllOpen = false)}>Cancel</Button>
-		<Button variant="danger" loading={signingOutAll} disabled={signingOutAll} onclick={signOutEverywhere}>
+		<Button
+			variant="danger"
+			loading={signingOutAll}
+			disabled={signingOutAll}
+			onclick={signOutEverywhere}
+		>
 			Sign out everywhere
 		</Button>
 	{/snippet}

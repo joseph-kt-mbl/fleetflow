@@ -68,4 +68,8 @@ public final class IdentityDtos {
             @NotBlank String code
     ) {}
 
+    public record LinkedOAuthAccount(OAuthProvider provider, String providerEmail, Instant linkedAt) {}
+
+    public record LinkStartResponse(String authorizationUrl) {}
+
 }

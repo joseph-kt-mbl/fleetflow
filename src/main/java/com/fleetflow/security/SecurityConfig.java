@@ -104,6 +104,7 @@ public class SecurityConfig {
     SecurityFilterChain browserSecurityFilterChain(
             HttpSecurity http,
             OAuthLoginSuccessHandler successHandler,
+            OAuthLoginFailureHandler failureHandler,
             ClientRegistrationRepository registrations
     ) throws Exception {
 
@@ -130,6 +131,7 @@ public class SecurityConfig {
                                 )
                         )
                         .successHandler(successHandler)
+                        .failureHandler(failureHandler)
                 );
         return http.build();
     }

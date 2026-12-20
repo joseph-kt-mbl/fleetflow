@@ -40,14 +40,16 @@ public class InvitationService {
     private final InvitationProperties props;
     private final EmailVerificationService emailVerification;
     private final ApplicationEventPublisher events;
+    private final EmailOwnershipGuard emailGuard;
 
     public InvitationService(InvitationRepository invitations, MembershipRepository memberships, TenantRepository tenants,
                              AppUserRepository users, PasswordEncoder encoder, AuthService auth, AuditService audit,
                              MailService mail, InvitationProperties props, EmailVerificationService emailVerification,
-                             ApplicationEventPublisher events) {
+                             ApplicationEventPublisher events, EmailOwnershipGuard emailGuard) {
         this.invitations = invitations; this.memberships = memberships; this.tenants = tenants;
         this.users = users; this.encoder = encoder; this.auth = auth; this.audit = audit;
         this.mail = mail; this.props = props; this.emailVerification = emailVerification; this.events = events;
+        this.emailGuard = emailGuard;
     }
 
     static String hash(String token) {
@@ -110,6 +112,7 @@ public class InvitationService {
             return existing;
         }).orElseGet(() -> {
             if (r.name() == null || r.name().isBlank()) throw new Errors.BusinessRule("name is required for a new account");
+            emailGuard.assertEmailAvailable(inv.getEmail(), null);
             return users.save(new AppUser(inv.getEmail(), r.name().trim(), encoder.encode(r.password()), false));
         });
 

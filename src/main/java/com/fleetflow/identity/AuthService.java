@@ -38,18 +38,21 @@ public class AuthService {
     private final EmailVerificationProperties verificationProps;
     private final OAuthLoginGrantService oauthLoginGrants;
     private final OAuthAccountRepository oauthAccounts;
+    private final EmailOwnershipGuard emailGuard;
 
     /** Result of a registration: either tokens (workspace active) or a pending-verification notice (login == null). */
     public record RegistrationOutcome(LoginResponse login, UUID tenantId, String email) {}
 
     public AuthService(AppUserRepository users, TenantRepository tenants, MembershipRepository memberships,
-                       PasswordEncoder encoder, JwtService jwt,OAuthLoginGrantService oauthLoginGrants,OAuthAccountRepository oauthAccounts, SequenceService sequences, AuditService audit,
+                       PasswordEncoder encoder, JwtService jwt, OAuthLoginGrantService oauthLoginGrants,
+                       OAuthAccountRepository oauthAccounts, EmailOwnershipGuard emailGuard,
+                       SequenceService sequences, AuditService audit,
                        SessionService sessionService, AuthSessionRepository sessions,
                        RefreshTokenRepository refreshTokens, SessionProperties sessionProps,
                        EmailVerificationService emailVerification, EmailVerificationProperties verificationProps) {
         this.users = users; this.tenants = tenants; this.memberships = memberships;
         this.encoder = encoder; this.jwt = jwt; this.oauthLoginGrants = oauthLoginGrants;
-        this.oauthAccounts = oauthAccounts;
+        this.oauthAccounts = oauthAccounts; this.emailGuard = emailGuard;
         this.sequences = sequences; this.audit = audit;
         this.sessionService = sessionService; this.sessions = sessions;
         this.refreshTokens = refreshTokens; this.sessionProps = sessionProps;
@@ -71,7 +74,10 @@ public class AuthService {
                 throw new Errors.Conflict("An account with this email already exists; use its password to create a workspace");
             }
             return existing;
-        }).orElseGet(() -> users.save(new AppUser(email, r.ownerName().trim(), encoder.encode(r.password()), false)));
+        }).orElseGet(() -> {
+            emailGuard.assertEmailAvailable(email, null);
+            return users.save(new AppUser(email, r.ownerName().trim(), encoder.encode(r.password()), false));
+        });
 
         boolean needsVerification = verificationProps.required() && !user.isEmailVerified();
         Tenant tenant = new Tenant(r.companyName().trim(), r.contactEmail(), r.contactPhone());
@@ -100,6 +106,7 @@ public class AuthService {
                     "An account with this email already exists. Please sign in instead."
             );
         }
+        emailGuard.assertEmailAvailable(email, null);
 
         if (oauthAccounts.findByProviderAndProviderSubject(
                 OAuthProvider.GOOGLE, googleSubject).isPresent()) {
@@ -118,7 +125,8 @@ public class AuthService {
         oauthAccounts.save(new OAuthAccount(
                 user,
                 OAuthProvider.GOOGLE,
-                googleSubject
+                googleSubject,
+                email
         ));
 
         Tenant tenant = new Tenant(
@@ -263,6 +271,7 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public List<MemberOf> myWorkspaces(CurrentUser me) { return memberships.activeFor(me.userId()); }
+
     @Transactional
     public LoginResponse exchangeOAuthCode(String code) {
         AppUser user = oauthLoginGrants.consume(code)
@@ -270,11 +279,11 @@ public class AuthService {
                 .orElseThrow(() -> new Errors.Unauthorized("Invalid or expired OAuth code"));
 
         List<MemberOf> mine = memberships.activeFor(user.getId());
-
-        if (mine.size() != 1) {
-            throw new Errors.Unauthorized("User does not have exactly one active workspace");
+        UUID chosen = mine.size() == 1 ? mine.get(0).tenantId() : null;
+        if (mine.isEmpty() && !user.isPlatformAdmin()) {
+            if (!tenants.findUnverifiedOwnedBy(user.getId()).isEmpty()) throw new Errors.EmailNotVerified();
+            throw new AccessDeniedException("No active workspace membership");
         }
-
-        return loginFor(user, mine.get(0).tenantId());
+        return issue(user, chosen, mine);
     }
 }

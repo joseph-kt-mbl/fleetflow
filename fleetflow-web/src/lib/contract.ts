@@ -261,6 +261,18 @@ export interface Me {
 	platformAdmin: boolean;
 }
 
+export type OAuthProvider = 'GOOGLE' | 'APPLE' | 'MICROSOFT';
+
+export interface LinkedOAuthAccount {
+	provider: OAuthProvider;
+	providerEmail: string | null;
+	linkedAt: string;
+}
+
+export interface OAuthLinkStart {
+	authorizationUrl: string;
+}
+
 export interface Member {
 	id: string;
 	userId: string;

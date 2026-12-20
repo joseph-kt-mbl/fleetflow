@@ -10,6 +10,11 @@ public final class Errors {
     public static class Conflict extends RuntimeException {
         public Conflict(String message) { super(message); }
     }
+
+    /** A verified email already belongs to a different FleetFlow identity. */
+    public static class OAuthEmailConflict extends Conflict {
+        public OAuthEmailConflict(String message) { super(message); }
+    }
     public static class BusinessRule extends RuntimeException {
         public BusinessRule(String message) { super(message); }
     }

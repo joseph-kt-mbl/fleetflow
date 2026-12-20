@@ -3,6 +3,7 @@ package com.fleetflow.platform;
 import com.fleetflow.identity.AppUser;
 import com.fleetflow.identity.AppUserRepository;
 import com.fleetflow.identity.AuthService;
+import com.fleetflow.identity.EmailOwnershipGuard;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,13 +19,15 @@ public class PlatformAdminSeeder implements ApplicationRunner {
 
     private final AppUserRepository users;
     private final PasswordEncoder encoder;
+    private final EmailOwnershipGuard emailGuard;
     private final String email;
     private final String password;
 
-    public PlatformAdminSeeder(AppUserRepository users, PasswordEncoder encoder,
+    public PlatformAdminSeeder(AppUserRepository users, PasswordEncoder encoder, EmailOwnershipGuard emailGuard,
                                @Value("${fleetflow.platform-admin.email:}") String email,
                                @Value("${fleetflow.platform-admin.password:}") String password) {
-        this.users = users; this.encoder = encoder; this.email = email; this.password = password;
+        this.users = users; this.encoder = encoder; this.emailGuard = emailGuard;
+        this.email = email; this.password = password;
     }
 
     @Override
@@ -32,6 +35,7 @@ public class PlatformAdminSeeder implements ApplicationRunner {
         if (email.isBlank() || password.isBlank()) return;
         String normalized = AuthService.normalizeEmail(email);
         if (users.findByEmail(normalized).isEmpty()) {
+            emailGuard.assertEmailAvailable(normalized, null);
             users.save(new AppUser(normalized, "Platform Administrator", encoder.encode(password), true));
             log.info("Platform administrator account created for {}", normalized);
         }

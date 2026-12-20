@@ -37,6 +37,10 @@ import { qs } from './utils';
 type Paging = { page?: number; size?: number };
 
 export const getMe = () => api.get<Me>('/me');
+export const getLinkedAccounts = () =>
+	api.get<import('./contract').LinkedOAuthAccount[]>('/me/oauth-accounts');
+export const startGoogleLink = () =>
+	api.post<import('./contract').OAuthLinkStart>('/me/oauth-accounts/google/link');
 export const getTenant = () => api.get<Tenant>('/tenant');
 export const updateTenant = (body: { name: string; contactEmail?: string | null; contactPhone?: string | null }) =>
 	api.put<Tenant>('/tenant', body);

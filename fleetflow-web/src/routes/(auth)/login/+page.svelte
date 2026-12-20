@@ -57,8 +57,8 @@
 {#if page.url.searchParams.get('oauth') === 'unlinked'}
 	<div class="mb-5">
 		<Alert tone="warning" title="Google account not linked">
-			That Google account is not linked to a FleetFlow user in this workspace. Use the same Google account you
-			registered with, sign in with email and password, or create a company workspace from the register page.
+			That Google account is not linked to your FleetFlow account. Sign in with your email and password, then
+			connect Google from Settings. If you don't have an account yet, create a company workspace from the register page.
 		</Alert>
 	</div>
 {:else if page.url.searchParams.get('oauth') === 'inactive'}
@@ -66,6 +66,13 @@
 		<Alert tone="danger" title="Account unavailable">
 			The FleetFlow account linked to that Google account is suspended or inactive. Contact your company
 			administrator.
+		</Alert>
+	</div>
+{:else if page.url.searchParams.get('oauth') === 'email_conflict'}
+	<div class="mb-5">
+		<Alert tone="danger" title="Google email belongs to another account">
+			That Google email is the sign-in email for a different FleetFlow account. Google sign-in was blocked.
+			Contact your administrator, or sign in with that account's email and password.
 		</Alert>
 	</div>
 {:else if page.url.searchParams.get('oauth') === 'failed'}

@@ -1,4 +1,3 @@
-
 package com.fleetflow.identity;
 
 import java.time.Instant;
@@ -42,6 +41,9 @@ public class OAuthAccount extends BaseEntity {
     @Column(name = "provider_subject", nullable = false, length = 255)
     private String providerSubject;
 
+    @Column(name = "provider_email", length = 254)
+    private String providerEmail;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -49,37 +51,24 @@ public class OAuthAccount extends BaseEntity {
     }
 
     public OAuthAccount(AppUser user, OAuthProvider provider, String providerSubject) {
+        this(user, provider, providerSubject, null);
+    }
+
+    public OAuthAccount(AppUser user, OAuthProvider provider, String providerSubject, String providerEmail) {
         this.user = user;
         this.provider = provider;
         this.providerSubject = providerSubject;
+        this.providerEmail = providerEmail;
         this.createdAt = Instant.now();
     }
 
-    public AppUser getUser() {
-        return user;
-    }
-
-    public void setUser(AppUser user) {
-        this.user = user;
-    }
-
-    public OAuthProvider getProvider() {
-        return provider;
-    }
-
-    public void setProvider(OAuthProvider provider) {
-        this.provider = provider;
-    }
-
-    public String getProviderSubject() {
-        return providerSubject;
-    }
-
-    public void setProviderSubject(String providerSubject) {
-        this.providerSubject = providerSubject;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
+    public AppUser getUser() { return user; }
+    public void setUser(AppUser user) { this.user = user; }
+    public OAuthProvider getProvider() { return provider; }
+    public void setProvider(OAuthProvider provider) { this.provider = provider; }
+    public String getProviderSubject() { return providerSubject; }
+    public void setProviderSubject(String providerSubject) { this.providerSubject = providerSubject; }
+    public String getProviderEmail() { return providerEmail; }
+    public void setProviderEmail(String providerEmail) { this.providerEmail = providerEmail; }
+    public Instant getCreatedAt() { return createdAt; }
 }
