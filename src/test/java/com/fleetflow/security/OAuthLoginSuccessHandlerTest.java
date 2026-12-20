@@ -1,7 +1,11 @@
 package com.fleetflow.security;
 
+import java.util.Optional;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
@@ -10,11 +14,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
-
-import java.util.Optional;
-
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.Authentication;
@@ -29,6 +28,8 @@ import com.fleetflow.identity.OAuthAccountLinkService;
 import com.fleetflow.identity.OAuthAccountRepository;
 import com.fleetflow.identity.OAuthLoginGrantService;
 import com.fleetflow.identity.OAuthProvider;
+
+import jakarta.servlet.http.Cookie;
 
 class OAuthLoginSuccessHandlerTest {
 
@@ -55,6 +56,7 @@ class OAuthLoginSuccessHandlerTest {
         var session = request.getSession();
         session.setAttribute("oauth_intent", "link");
         session.setAttribute("oauth_link_token", "raw-link-token");
+        request.setCookies(new Cookie("ff_oauth_link", "raw-link-token"));
 
         handler.onAuthenticationSuccess(request, response, authentication(oidcUser(true)));
 
@@ -72,6 +74,7 @@ class OAuthLoginSuccessHandlerTest {
         var session = request.getSession();
         session.setAttribute("oauth_intent", "link");
         session.setAttribute("oauth_link_token", "raw-link-token");
+        request.setCookies(new Cookie("ff_oauth_link", "raw-link-token"));
 
         handler.onAuthenticationSuccess(request, response, authentication(oidcUser(false)));
 
@@ -87,6 +90,7 @@ class OAuthLoginSuccessHandlerTest {
         var session = request.getSession();
         session.setAttribute("oauth_intent", "link");
         session.setAttribute("oauth_link_token", "raw-link-token");
+        request.setCookies(new Cookie("ff_oauth_link", "raw-link-token"));
         doThrow(new Errors.Conflict("already linked"))
                 .when(linking)
                 .consumeLinkToken("raw-link-token", OAuthProvider.GOOGLE, "google-sub", "google@gmail.com");
@@ -104,6 +108,7 @@ class OAuthLoginSuccessHandlerTest {
         var session = request.getSession();
         session.setAttribute("oauth_intent", "link");
         session.setAttribute("oauth_link_token", "raw-link-token");
+        request.setCookies(new Cookie("ff_oauth_link", "raw-link-token"));
         doThrow(new Errors.Unauthorized("expired"))
                 .when(linking)
                 .consumeLinkToken("raw-link-token", OAuthProvider.GOOGLE, "google-sub", "google@gmail.com");
@@ -121,6 +126,8 @@ class OAuthLoginSuccessHandlerTest {
         var session = request.getSession();
         session.setAttribute("oauth_intent", "link");
         session.setAttribute("oauth_link_token", "raw-link-token");
+        request.setCookies(new Cookie("ff_oauth_link", "raw-link-token"));
+
         doThrow(new Errors.OAuthEmailConflict("email already owned"))
                 .when(linking)
                 .consumeLinkToken("raw-link-token", OAuthProvider.GOOGLE, "google-sub", "google@gmail.com");

@@ -34,6 +34,9 @@ public class OAuthLoginSuccessHandler implements AuthenticationSuccessHandler {
 
     @Value("${app.frontend-url:http://localhost:3000}")
     private String frontendUrl;
+	
+	@Value("${fleetflow.oauth.link-cookie-secure:false}")
+    private boolean linkCookieSecure;
 
     public OAuthLoginSuccessHandler(
             OAuthAccountRepository oauthAccounts,
@@ -56,8 +59,9 @@ public class OAuthLoginSuccessHandler implements AuthenticationSuccessHandler {
 
         HttpSession session = request.getSession(false);
         String intent = resolveIntent(session);
-
-        if (!(authentication.getPrincipal() instanceof OidcUser oidcUser)) {
+        String cookieToken = OAuthLinkCookie.consume(request, response, linkCookieSecure);
+        
+		if (!(authentication.getPrincipal() instanceof OidcUser oidcUser)) {
             redirectToLogin(request, response, "failed");
             return;
         }
@@ -75,11 +79,16 @@ public class OAuthLoginSuccessHandler implements AuthenticationSuccessHandler {
         String email = oidcUser.getEmail();
         log.info("Google OAuth success. Subject: {}", subject);
 
-        if ("link".equals(intent)) {
-            String linkToken = session == null ? null : (String) session.getAttribute("oauth_link_token");
+		        if ("link".equals(intent)) {
+            String sessionToken = session == null ? null : (String) session.getAttribute("oauth_link_token");
             clearOAuthSession(session);
+            if (!OAuthLinkCookie.matches(sessionToken, cookieToken)) {
+                log.warn("Rejected Google link: link cookie missing or not matching the session");
+                redirectToSettings(response, "link_expired");
+                return;
+            }
             try {
-                linking.consumeLinkToken(linkToken, OAuthProvider.GOOGLE, subject, email);
+                linking.consumeLinkToken(sessionToken, OAuthProvider.GOOGLE, subject, email);
                 redirectToSettings(response, "linked");
             } catch (Errors.Unauthorized e) {
                 redirectToSettings(response, "link_expired");

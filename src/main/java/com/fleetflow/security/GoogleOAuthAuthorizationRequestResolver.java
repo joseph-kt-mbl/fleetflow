@@ -41,11 +41,11 @@ public class GoogleOAuthAuthorizationRequestResolver
 
             var session = request.getSession(true);
             session.setAttribute("oauth_intent", intent);
-            if ("link".equals(intent)) {
-                String linkToken = request.getParameter("link_token");
-                if (linkToken != null && !linkToken.isBlank()) {
-                    session.setAttribute("oauth_link_token", linkToken);
-                }
+			
+			String cookieToken = "link".equals(intent) ? OAuthLinkCookie.read(request) : null;
+
+            if (cookieToken != null){
+                session.setAttribute("oauth_link_token", cookieToken);
             } else {
                 session.removeAttribute("oauth_link_token");
             }

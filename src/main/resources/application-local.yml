@@ -84,6 +84,8 @@ fleetflow:
     link-template: ${INVITATION_LINK_TEMPLATE:http://localhost:3000/accept-invitation?token=%s}
   frontend:
     url: ${FRONTEND_URL:http://localhost:3000}
+  oauth:
+    link-cookie-secure: ${OAUTH_LINK_COOKIE_SECURE:false}   # set true in production (HTTPS)
   rate-limit:
     enabled: true
     window: 1m
