@@ -8,7 +8,7 @@
 ## Commands (verified)
 - Backend run (H2, zero setup): `mvn spring-boot:run`
 - Backend tests/build: `mvn verify` (runs JUnit tests + packages). Focused test: `mvn -Dtest=FleetFlowEndToEndTest test` (or any test class name).
-- Full stack (Postgres + app + pgadmin): `docker compose up --build` (see `docker-compose.yml`; requires env vars such as `POSTGRES_*`, `FLEETFLOW_JWT_SECRET`, `PLATFORM_ADMIN_*`, Google OAuth creds).
+- Full stack (Postgres + app + pgadmin): `docker compose up --build` (see `docker-compose.yml`; requires env vars such as `POSTGRES_*`, `REDIS_PASSWORD`, `FLEETFLOW_JWT_SECRET`, `PLATFORM_ADMIN_*`, Google OAuth creds).
 - Frontend (`fleetflow-ui/`): `npm install`; `npm run dev` (http://localhost:3000, proxies `/api` and `/actuator` to `http://localhost:8080`, override with `BACKEND_URL=...`); `npm run build`.
 
 ## Architecture / boundaries (matters for changes)
