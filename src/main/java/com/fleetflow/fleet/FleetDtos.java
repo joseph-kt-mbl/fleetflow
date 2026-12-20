@@ -52,15 +52,18 @@ public final class FleetDtos {
             @Size(max = 60) String lastName,
             @Size(max = 40) String phone,
             @Email @Size(max = 254) String email,
+            @Size(max = 40) String licenseNumber,
             LocalDate licenseExpiry,
             DriverStatus status,
             UUID userId) {}
 
     public record DriverResponse(UUID id, UUID userId, String firstName, String lastName, String phone, String email,
-                                 String licenseNumber, LocalDate licenseExpiry, DriverStatus status, Instant createdAt) {
+                                 String licenseNumber, LocalDate licenseExpiry, DriverStatus status, Instant createdAt,
+                                 boolean provisionalLicense) {
         public static DriverResponse from(Driver d) {
             return new DriverResponse(d.getId(), d.getUserId(), d.getFirstName(), d.getLastName(), d.getPhone(),
-                    d.getEmail(), d.getLicenseNumber(), d.getLicenseExpiry(), d.getStatus(), d.getCreatedAt());
+                    d.getEmail(), d.getLicenseNumber(), d.getLicenseExpiry(), d.getStatus(), d.getCreatedAt(),
+                    d.hasProvisionalLicense());
         }
     }
 }

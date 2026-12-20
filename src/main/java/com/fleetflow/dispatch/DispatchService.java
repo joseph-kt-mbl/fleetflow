@@ -6,6 +6,7 @@ import com.fleetflow.common.PageResponse;
 import com.fleetflow.dispatch.DispatchDtos.AssignRequest;
 import com.fleetflow.dispatch.DispatchDtos.AssignmentResponse;
 import com.fleetflow.dispatch.DispatchDtos.EligibleResources;
+import com.fleetflow.dispatch.DispatchDtos.IneligibleDriver;
 import com.fleetflow.dispatch.DispatchDtos.MyAssignment;
 import com.fleetflow.dispatch.DispatchDtos.ReassignRequest;
 import com.fleetflow.fleet.Driver;
@@ -24,6 +25,7 @@ import com.fleetflow.shipment.ShipmentStatusChanged;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -196,16 +198,28 @@ public class DispatchService {
     public EligibleResources eligible(CurrentUser me, UUID shipmentId, Instant start, Instant end) {
         if (start == null || end == null || !start.isBefore(end)) throw new Errors.BusinessRule("A valid start/end window is required");
         Shipment s = shipments.require(me.tenantId(), shipmentId);
-        List<DriverResponse> drivers = fleet.allDrivers(me.tenantId()).stream()
-                .filter(d -> d.getStatus() == DriverStatus.ACTIVE && !licenseExpired(d, end))
-                .filter(d -> assignments.countDriverOverlap(me.tenantId(), d.getId(), Assignment.ACTIVE, start, end) == 0)
-                .map(DriverResponse::from).toList();
+        List<DriverResponse> drivers = new ArrayList<>();
+        List<IneligibleDriver> ineligible = new ArrayList<>();
+        for (Driver d : fleet.allDrivers(me.tenantId())) {
+            String reason = ineligibleReason(me.tenantId(), d, start, end);
+            if (reason == null) drivers.add(DriverResponse.from(d));
+            else ineligible.add(new IneligibleDriver(d.getId(), d.getFirstName(), d.getLastName(),
+                    d.getLicenseNumber(), reason));
+        }
         List<VehicleResponse> vehicles = fleet.allVehicles(me.tenantId()).stream()
                 .filter(v -> v.getStatus() == VehicleStatus.AVAILABLE || v.getStatus() == VehicleStatus.ASSIGNED)
                 .filter(v -> !exceedsCapacity(v, s))
                 .filter(v -> assignments.countVehicleOverlap(me.tenantId(), v.getId(), Assignment.ACTIVE, start, end) == 0)
                 .map(VehicleResponse::from).toList();
-        return new EligibleResources(drivers, vehicles);
+        return new EligibleResources(drivers, vehicles, ineligible);
+    }
+
+    /** Null when the driver can take the window, otherwise INACTIVE, LICENSE_EXPIRED or OVERLAP. */
+    private String ineligibleReason(UUID tenantId, Driver d, Instant start, Instant end) {
+        if (d.getStatus() != DriverStatus.ACTIVE) return "INACTIVE";
+        if (licenseExpired(d, end)) return "LICENSE_EXPIRED";
+        if (assignments.countDriverOverlap(tenantId, d.getId(), Assignment.ACTIVE, start, end) > 0) return "OVERLAP";
+        return null;
     }
 
     // ---------------- internal API ----------------

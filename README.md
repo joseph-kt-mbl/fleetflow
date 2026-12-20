@@ -97,6 +97,7 @@ Errors use one shape: `{code, message, correlationId, timestamp, details[]}` wit
 `COMPANY_OWNER`, `COMPANY_ADMIN` (all tenant permissions; only an owner can grant/modify the owner role), `FLEET_MANAGER`, `DISPATCHER`,
 `DRIVER`, `FINANCE_MANAGER`, `CUSTOMER_USER` (sees only shipments of customers linked to their user). See `security/Role.java`.
 Link a driver login to a driver record with `userId` on the driver; link a customer login with `userId` on the customer.
+Accepting a DRIVER invitation creates the driver record automatically (with a placeholder `PENDING-…` licence to replace).
 
 ## Shipment lifecycle
 

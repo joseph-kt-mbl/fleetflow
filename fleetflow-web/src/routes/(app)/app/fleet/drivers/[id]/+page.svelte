@@ -86,7 +86,14 @@
 
 	<FleetTabs />
 
-	{#if expiryDays != null && expiryDays < 0}
+	{#if d.provisionalLicense}
+		<div class="mb-4">
+			<Alert tone="warning" title="This is a placeholder licence">
+				The licence number was generated automatically when the driver login was created. Replace it with the real
+				licence from Fleet → Drivers → Edit before relying on it.
+			</Alert>
+		</div>
+	{:else if expiryDays != null && expiryDays < 0}
 		<div class="mb-4">
 			<Alert tone="danger" title="The licence has expired">
 				Dispatch will not offer this driver until a valid expiry date is recorded.
@@ -121,7 +128,10 @@
 					</div>
 					<div>
 						<dt class="text-navy-500">Licence number</dt>
-						<dd class="mono mt-0.5 font-medium text-navy-900">{d.licenseNumber}</dd>
+						<dd class="mono mt-0.5 flex items-center gap-1.5 font-medium text-navy-900">
+							{d.licenseNumber}
+							{#if d.provisionalLicense}<Badge tone="warning" label="Placeholder" />{/if}
+						</dd>
 					</div>
 					<div>
 						<dt class="text-navy-500">Licence expiry</dt>

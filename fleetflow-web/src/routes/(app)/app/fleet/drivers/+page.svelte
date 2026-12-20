@@ -141,6 +141,7 @@
 					lastName: lastName.trim(),
 					phone: phone.trim() || null,
 					email: email.trim() || null,
+					...(editTarget.provisionalLicense ? { licenseNumber: licenseNumber.trim() } : {}),
 					licenseExpiry,
 					status: editStatus,
 					userId: linkedUserId || null
@@ -172,6 +173,7 @@
 		if (!firstName.trim()) next.firstName = 'Enter the first name.';
 		if (!lastName.trim()) next.lastName = 'Enter the last name.';
 		if (!editTarget && !licenseNumber.trim()) next.licenseNumber = 'Enter the licence number.';
+		if (editTarget?.provisionalLicense && !licenseNumber.trim()) next.licenseNumber = 'Replace the placeholder licence.';
 		if (!licenseExpiry) next.licenseExpiry = 'Choose the licence expiry.';
 		errors = next;
 		if (Object.keys(next).length) return;
@@ -277,7 +279,10 @@
 								{#if driver.phone}<p class="text-[11.5px] text-navy-400">{driver.phone}</p>{/if}
 								{#if !driver.email && !driver.phone}<span class="text-[12px] text-navy-400">—</span>{/if}
 							</td>
-							<td class="mono text-[11.5px] text-navy-500">{driver.licenseNumber}</td>
+							<td class="mono text-[11.5px] text-navy-500">
+								{driver.licenseNumber}
+								{#if driver.provisionalLicense}<Badge tone="warning" label="Placeholder" class="ml-1.5" />{/if}
+							</td>
 							<td class="whitespace-nowrap">
 								<span class="text-[12.5px] {expiryTone(driver) === 'danger' ? 'font-semibold text-danger-600' : expiryTone(driver) === 'warning' ? 'font-semibold text-warning-600' : 'text-navy-600'}">
 									{formatDateOnly(driver.licenseExpiry)}
@@ -322,7 +327,11 @@
 <Modal
 	bind:open={formOpen}
 	title={editTarget ? `Edit ${editTarget.firstName} ${editTarget.lastName}` : 'Add a driver'}
-	description={editTarget ? 'The licence number is immutable after creation.' : 'Drivers need a valid licence to be offered by dispatch.'}
+	description={editTarget
+		? editTarget.provisionalLicense
+			? 'This licence is a placeholder created with the driver login. Replace it with the real one.'
+			: 'The licence number is immutable after creation.'
+		: 'Drivers need a valid licence to be offered by dispatch.'}
 	size="md"
 >
 	{#snippet footer()}
@@ -365,8 +374,18 @@
 					</p>
 				</Field>
 			{/if}
-			<Field label="Licence number" required error={errors.licenseNumber} htmlFor="driver-licence">
-				<Input id="driver-licence" bind:value={licenseNumber} disabled={Boolean(editTarget) || save.isPending} />
+			<Field
+				label="Licence number"
+				required
+				error={errors.licenseNumber}
+				hint={editTarget?.provisionalLicense ? 'Placeholder until you enter the real licence.' : undefined}
+				htmlFor="driver-licence"
+			>
+				<Input
+					id="driver-licence"
+					bind:value={licenseNumber}
+					disabled={save.isPending || (Boolean(editTarget) && !editTarget?.provisionalLicense)}
+				/>
 			</Field>
 			<Field label="Licence expiry" required error={errors.licenseExpiry} htmlFor="driver-expiry">
 				<Input id="driver-expiry" type="date" bind:value={licenseExpiry} disabled={save.isPending} />

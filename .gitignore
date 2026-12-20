@@ -6,3 +6,9 @@ target/
 *.log
 .env
 node_modules/
+
+
+
+# Database backups
+/backups/*
+!/backups/.gitkeep

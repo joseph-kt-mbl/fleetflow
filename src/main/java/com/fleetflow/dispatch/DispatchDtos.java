@@ -33,5 +33,9 @@ public final class DispatchDtos {
     /** Driver view: the assignment together with the shipment to perform. */
     public record MyAssignment(AssignmentResponse assignment, ShipmentResponse shipment) {}
 
-    public record EligibleResources(List<DriverResponse> drivers, List<VehicleResponse> vehicles) {}
+    /** A driver that the window excludes, with the machine-readable reason so the UI can explain it. */
+    public record IneligibleDriver(UUID id, String firstName, String lastName, String licenseNumber, String reason) {}
+
+    public record EligibleResources(List<DriverResponse> drivers, List<VehicleResponse> vehicles,
+                                    List<IneligibleDriver> ineligibleDrivers) {}
 }

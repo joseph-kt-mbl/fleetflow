@@ -18,6 +18,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -38,13 +39,15 @@ public class InvitationService {
     private final MailService mail;
     private final InvitationProperties props;
     private final EmailVerificationService emailVerification;
+    private final ApplicationEventPublisher events;
 
     public InvitationService(InvitationRepository invitations, MembershipRepository memberships, TenantRepository tenants,
                              AppUserRepository users, PasswordEncoder encoder, AuthService auth, AuditService audit,
-                             MailService mail, InvitationProperties props, EmailVerificationService emailVerification) {
+                             MailService mail, InvitationProperties props, EmailVerificationService emailVerification,
+                             ApplicationEventPublisher events) {
         this.invitations = invitations; this.memberships = memberships; this.tenants = tenants;
         this.users = users; this.encoder = encoder; this.auth = auth; this.audit = audit;
-        this.mail = mail; this.props = props; this.emailVerification = emailVerification;
+        this.mail = mail; this.props = props; this.emailVerification = emailVerification; this.events = events;
     }
 
     static String hash(String token) {
@@ -121,6 +124,8 @@ public class InvitationService {
             m.setStatus(MembershipStatus.ACTIVE); // idempotent for duplicates
         }
         inv.setStatus(InvitationStatus.ACCEPTED);
+        // Other modules provision their role-specific records (fleet creates the driver) in the same transaction.
+        events.publishEvent(new MembershipActivated(tenant.getId(), user.getId(), user.getEmail(), user.getName(), inv.getRole()));
         audit.record(tenant.getId(), user.getId(), "INVITATION_ACCEPTED", "Invitation", inv.getId(), inv.getEmail());
         return auth.loginFor(user, tenant.getId());
     }

@@ -135,7 +135,24 @@ export interface AssignmentHistoryItem extends Assignment {
 export interface EligibleResources {
 	drivers: Driver[];
 	vehicles: Vehicle[];
+	ineligibleDrivers: IneligibleDriver[];
 }
+
+export type IneligibleDriverReason = 'INACTIVE' | 'LICENSE_EXPIRED' | 'OVERLAP';
+
+export interface IneligibleDriver {
+	id: string;
+	firstName: string;
+	lastName: string;
+	licenseNumber: string;
+	reason: IneligibleDriverReason;
+}
+
+export const INELIGIBLE_DRIVER_REASON_LABEL: Record<IneligibleDriverReason, string> = {
+	INACTIVE: 'Not active',
+	LICENSE_EXPIRED: 'Licence expires before the planned end',
+	OVERLAP: 'Already assigned in this window'
+};
 
 export interface Driver {
 	id: string;
@@ -148,6 +165,8 @@ export interface Driver {
 	licenseExpiry: string;
 	status: DriverStatus;
 	createdAt: string;
+	/** The licence number is a placeholder generated with the driver login and must be replaced. */
+	provisionalLicense: boolean;
 }
 
 export interface Vehicle {

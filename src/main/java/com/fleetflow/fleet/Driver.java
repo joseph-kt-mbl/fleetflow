@@ -13,6 +13,9 @@ import java.util.UUID;
 @Entity
 @Table(name = "drivers")
 public class Driver extends BaseEntity {
+    /** Licence numbers starting with this prefix are placeholders created with a driver login. */
+    public static final String PROVISIONAL_LICENSE_PREFIX = "PENDING-";
+
     @Column(nullable = false) private UUID tenantId;
     private UUID userId;
     @Column(nullable = false) private String firstName;
@@ -44,6 +47,10 @@ public class Driver extends BaseEntity {
     public String getEmail() { return email; }
     public void setEmail(String v) { email = v; touch(); }
     public String getLicenseNumber() { return licenseNumber; }
+    public void setLicenseNumber(String v) { licenseNumber = v; touch(); }
+    public boolean hasProvisionalLicense() {
+        return licenseNumber != null && licenseNumber.startsWith(PROVISIONAL_LICENSE_PREFIX);
+    }
     public LocalDate getLicenseExpiry() { return licenseExpiry; }
     public void setLicenseExpiry(LocalDate v) { licenseExpiry = v; touch(); }
     public DriverStatus getStatus() { return status; }

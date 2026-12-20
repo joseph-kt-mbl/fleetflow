@@ -60,6 +60,8 @@ The API is authoritative; the UI only hides what would fail.
 - `session.init()` must stay idempotent (`ready` flag) and is awaited by every guarded layout.
 - Drivers cannot call `/shipments`; use `/assignments/my` and the my-work surface.
 - Invoices exist only for `DELIVERED` shipments and only once; partial payment must be `0 < amount < total`.
-- A driver login only sees `/app/my-work` once its membership is linked to a driver record (`userId` on the driver,
-  editable from Fleet → Drivers → Linked login for owners/admins).
+- A driver login only sees `/app/my-work` once its membership is linked to a driver record (`userId` on the driver).
+  Accepting a DRIVER invitation does this automatically (fleet provisions the driver with a placeholder
+  `PENDING-…` licence that must be replaced); owners/admins can also link or unlink it from Fleet → Drivers →
+  Linked login.
 - Windows PowerShell renders some UTF-8 punctuation as mojibake; verify files with Node before "fixing" text.

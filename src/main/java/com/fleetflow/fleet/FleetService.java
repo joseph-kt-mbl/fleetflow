@@ -110,6 +110,16 @@ public class FleetService {
         if (r.lastName() != null) d.setLastName(r.lastName().trim());
         if (r.phone() != null) d.setPhone(r.phone());
         if (r.email() != null) d.setEmail(r.email());
+        if (r.licenseNumber() != null) {
+            String license = r.licenseNumber().trim().toUpperCase(Locale.ROOT);
+            if (license.isEmpty()) throw new Errors.BusinessRule("licenseNumber cannot be blank");
+            if (!license.equals(d.getLicenseNumber())) {
+                if (drivers.existsByTenantIdAndLicenseNumber(me.tenantId(), license)) {
+                    throw new Errors.Conflict("A driver with licence " + license + " already exists");
+                }
+                d.setLicenseNumber(license);
+            }
+        }
         if (r.licenseExpiry() != null) d.setLicenseExpiry(r.licenseExpiry());
         if (r.status() != null) d.setStatus(r.status());
         audit.record(me.tenantId(), me.userId(), "DRIVER_UPDATED", "Driver", d.getId(), "status=" + d.getStatus());

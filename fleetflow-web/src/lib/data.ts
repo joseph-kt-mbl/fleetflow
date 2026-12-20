@@ -94,6 +94,7 @@ export const updateDriver = (
 		lastName?: string;
 		phone?: string | null;
 		email?: string | null;
+		licenseNumber?: string;
 		licenseExpiry?: string;
 		status?: DriverStatus;
 		userId?: string | null;

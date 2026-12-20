@@ -5,7 +5,7 @@
 	import { qk, queryClient } from '#lib/queries';
 	import type { Assignment, Shipment } from '#lib/contract';
 	import { formatDateTime, isoFromLocal, localFromIso } from '#lib/utils';
-	import { DRIVER_STATUS_LABEL, VEHICLE_TYPE_LABEL } from '#lib/contract';
+	import { DRIVER_STATUS_LABEL, INELIGIBLE_DRIVER_REASON_LABEL, VEHICLE_TYPE_LABEL } from '#lib/contract';
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
 	import Input from '#lib/components/ui/Input.svelte';
@@ -53,6 +53,7 @@
 
 	const drivers = $derived(eligible.data?.drivers ?? []);
 	const vehicles = $derived(eligible.data?.vehicles ?? []);
+	const ineligibleDrivers = $derived(eligible.data?.ineligibleDrivers ?? []);
 	const selectedDriver = $derived(drivers.find((d) => d.id === driverId));
 	const selectedVehicle = $derived(vehicles.find((v) => v.id === vehicleId));
 
@@ -144,7 +145,9 @@
 					<div class="p-3"><ErrorState error={eligible.error} compact retry={() => eligible.refetch()} /></div>
 				{:else if drivers.length === 0}
 					<div class="px-3.5 py-4 text-[12.5px] text-navy-500">
-						No driver is eligible for this window. Drivers must be active, licensed and free of overlapping assignments.
+						{ineligibleDrivers.length > 0
+							? 'No driver can take this window. The excluded drivers below explain why.'
+							: 'No driver is eligible for this window. Drivers must be active, licensed and free of overlapping assignments.'}
 					</div>
 				{:else}
 					<div class="max-h-44 space-y-1 overflow-y-auto p-2">
@@ -158,6 +161,21 @@
 							</label>
 						{/each}
 					</div>
+				{/if}
+				{#if ineligibleDrivers.length > 0}
+					<details class="border-t border-navy-100 px-3.5 py-2.5">
+						<summary class="cursor-pointer text-[12px] font-medium text-navy-500">
+							{ineligibleDrivers.length} driver{ineligibleDrivers.length === 1 ? '' : 's'} excluded
+						</summary>
+						<ul class="mt-2 space-y-1.5">
+							{#each ineligibleDrivers as driver (driver.id)}
+								<li class="flex items-start justify-between gap-3 text-[11.5px]">
+									<span class="text-navy-700">{driver.firstName} {driver.lastName}</span>
+									<span class="text-right text-navy-400">{INELIGIBLE_DRIVER_REASON_LABEL[driver.reason] ?? driver.reason}</span>
+								</li>
+							{/each}
+						</ul>
+					</details>
 				{/if}
 			</div>
 

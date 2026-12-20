@@ -7,6 +7,7 @@ import com.fleetflow.security.CurrentUser;
 import com.fleetflow.security.Role;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,9 +17,11 @@ public class MembershipService {
     private final MembershipRepository memberships;
     private final AppUserRepository users;
     private final AuditService audit;
+    private final ApplicationEventPublisher events;
 
-    public MembershipService(MembershipRepository memberships, AppUserRepository users, AuditService audit) {
-        this.memberships = memberships; this.users = users; this.audit = audit;
+    public MembershipService(MembershipRepository memberships, AppUserRepository users, AuditService audit,
+                             ApplicationEventPublisher events) {
+        this.memberships = memberships; this.users = users; this.audit = audit; this.events = events;
     }
 
     /** Prevents privilege escalation: only an owner can grant the owner role. */
@@ -54,6 +57,10 @@ public class MembershipService {
         audit.record(me.tenantId(), me.userId(), "MEMBERSHIP_UPDATED", "Membership", m.getId(),
                 "role=" + m.getRole() + ", status=" + m.getStatus());
         AppUser u = users.findById(m.getUserId()).orElseThrow();
+        if (m.getRole() == Role.DRIVER && m.getStatus() == MembershipStatus.ACTIVE) {
+            // Fleet provisions the driver record if the member does not have one yet (idempotent).
+            events.publishEvent(new MembershipActivated(me.tenantId(), u.getId(), u.getEmail(), u.getName(), Role.DRIVER));
+        }
         return new MemberView(m.getId(), m.getUserId(), u.getEmail(), u.getName(), m.getRole(), m.getStatus());
     }
 }

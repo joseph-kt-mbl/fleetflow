@@ -14,6 +14,7 @@ import org.springframework.data.repository.query.Param;
 public interface DriverRepository extends JpaRepository<Driver, UUID> {
     Optional<Driver> findByIdAndTenantId(UUID id, UUID tenantId);
     Optional<Driver> findByTenantIdAndUserId(UUID tenantId, UUID userId);
+    Optional<Driver> findFirstByTenantIdAndEmailIgnoreCaseAndUserIdIsNull(UUID tenantId, String email);
     boolean existsByTenantIdAndLicenseNumber(UUID tenantId, String licenseNumber);
     boolean existsByTenantIdAndUserId(UUID tenantId, UUID userId);
     Page<Driver> findByTenantId(UUID tenantId, Pageable pageable);
