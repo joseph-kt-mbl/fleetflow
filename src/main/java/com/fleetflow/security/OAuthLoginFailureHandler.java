@@ -20,11 +20,17 @@ public class OAuthLoginFailureHandler implements AuthenticationFailureHandler {
 
     @Value("${app.frontend-url:http://localhost:3000}")
     private String frontendUrl;
+	
+	@Value("${fleetflow.oauth.link-cookie-secure:false}")
+    private boolean linkCookieSecure;
+
 
     @Override
     public void onAuthenticationFailure(HttpServletRequest request, HttpServletResponse response,
                                         AuthenticationException exception) throws IOException {
-        HttpSession session = request.getSession(false);
+        OAuthLinkCookie.consume(request, response, linkCookieSecure);
+		
+		HttpSession session = request.getSession(false);
         boolean linking = session != null && "link".equals(session.getAttribute("oauth_intent"));
         if (session != null) {
             session.removeAttribute("oauth_intent");
