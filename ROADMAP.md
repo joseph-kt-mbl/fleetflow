@@ -33,7 +33,7 @@ Requirement IDs (FR-xxx) come from `02-functional-requirements.md`; priorities a
 - [ ] FR-FLT-09 Maintenance records and reminders (and blocking assignment during maintenance)
 - [ ] FR-SHP-08 Proof of delivery (photo/signature upload, geotag)
 - [ ] FR-NTF-03 Notification preferences
-- [ ] FR-BIL-05 Invoice export (PDF/CSV)
+- [x] FR-BIL-05 Invoice export (PDF/CSV)
 - [ ] FR-TRK-07 Live GPS stream and map view *(partly done: locations are stored and the latest one is returned)*
 - [ ] FR-ANL-05 Analytics read models built from events
 

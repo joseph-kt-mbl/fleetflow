@@ -75,7 +75,7 @@ curl -s -X POST localhost:8080/api/v1/customers -H "$H" -H "$A" -d '{"name":"Acm
 | Shipments | `POST/GET /shipments`, `GET/PATCH /shipments/{id}`, `POST /shipments/{id}/submit|hold|release|cancel` |
 | Dispatch | `POST/GET /assignments`, `GET /assignments/{id}`, `GET /assignments/my`, `POST /assignments/{id}/cancel|reassign|accept`, `GET /dispatch/eligible` |
 | Tracking | `POST /shipments/{id}/status-updates`, `POST /shipments/{id}/locations`, `GET /shipments/{id}/tracking` |
-| Billing | `POST/GET /invoices`, `GET /invoices/{id}`, `PATCH /invoices/{id}/payment-status` |
+| Billing | `POST/GET /invoices`, `GET /invoices/{id}`, `PATCH /invoices/{id}/payment-status`, `GET /export/invoices/{id}?format=PDF\|CSV` |
 | Other | `GET /notifications`, `POST /notifications/{id}/read` · `GET /analytics/shipments|fleet-utilization|delivery-performance` · `GET /audit` |
 | Platform | `GET /platform/tenants`, `POST /platform/tenants/{id}/suspend|reactivate` |
 

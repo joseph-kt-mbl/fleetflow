@@ -5,67 +5,68 @@ import java.util.UUID;
 import com.fleetflow.common.Errors;
 import com.fleetflow.security.CurrentUser;
 import jakarta.servlet.http.HttpServletResponse;
-import org.apache.commons.csv.CSVFormat;
-import org.apache.commons.csv.CSVPrinter;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 public class InvoiceExportController {
 
     private final InvoiceRepository invoiceRepository;
+    private final InvoiceCsvRenderer csvRenderer;
+    private final InvoicePdfRenderer pdfRenderer;
 
-    public InvoiceExportController(InvoiceRepository invoiceRepository) {
+    public InvoiceExportController(
+            InvoiceRepository invoiceRepository,
+            InvoiceCsvRenderer csvRenderer,
+            InvoicePdfRenderer pdfRenderer) {
         this.invoiceRepository = invoiceRepository;
+        this.csvRenderer = csvRenderer;
+        this.pdfRenderer = pdfRenderer;
     }
 
+    /**
+     * Downloads one invoice. {@code format} is {@code PDF} (default) or {@code CSV};
+     * the lookup is tenant-scoped, so another company's invoice is a 404.
+     */
     @GetMapping("/api/v1/export/invoices/{invoiceId}")
     @PreAuthorize("hasAuthority('invoice:read')")
-    public void exportInvoicesToCsv(HttpServletResponse response, @PathVariable UUID invoiceId) throws IOException {
+    public void exportInvoice(
+            HttpServletResponse response,
+            @PathVariable UUID invoiceId,
+            @RequestParam(defaultValue = "PDF") InvoiceExportFormat format) throws IOException {
 
-        // Look up first, so a 404 isn't sent as a CSV file
-        InvoiceExportData data = invoiceRepository.findInvoiceExportData(invoiceId, CurrentUser.require().tenantId())
+        UUID tenantId = CurrentUser.require().tenantId();
+        InvoiceExportData data = invoiceRepository.findInvoiceExportData(invoiceId, tenantId)
                 .orElseThrow(() -> new Errors.NotFound("Invoice not found"));
+        data = data.withCustomerContacts(invoiceRepository.findInvoiceCustomerContacts(invoiceId, tenantId));
 
-        response.setContentType("text/csv; charset=UTF-8");
-        response.setCharacterEncoding("UTF-8");
-        response.setHeader("Content-Disposition", "attachment; filename=\"invoice-" + data.invoiceNumber() + ".csv\"");
+        String filename = "invoice-" + fileSafe(data.invoiceNumber());
+        response.setHeader("Cache-Control", "no-store");
+        response.setHeader("X-Content-Type-Options", "nosniff");
 
-        CSVFormat format = CSVFormat.DEFAULT.builder()
-                .setHeader(
-                        "Invoice Number",
-                        "Company",
-                        "Company Email",
-                        "Company Phone",
-                        "Customer",
-                        "Shipment Reference",
-                        "Currency",
-                        "Amount",
-                        "Paid Amount",
-                        "Issue Date",
-                        "Due Date",
-                        "Payment Status",
-                        "Created At"
-                )
-                .build();
-
-        try (CSVPrinter printer = new CSVPrinter(response.getWriter(), format)) {
-            printer.printRecord(
-                    data.invoiceNumber(),
-                    data.companyName(),
-                    data.companyEmail(),
-                    data.companyPhone(),
-                    data.customerName(),
-                    data.shipmentReference(),
-                    data.currency(),
-                    data.amount(),
-                    data.paidAmount(),
-                    data.issueDate(),
-                    data.dueDate(),
-                    data.paymentStatus(),
-                    data.createdAt());
+        switch (format) {
+            case PDF -> {
+                byte[] pdf = pdfRenderer.render(data);
+                response.setContentType("application/pdf");
+                response.setHeader("Content-Disposition", "attachment; filename=\"" + filename + ".pdf\"");
+                response.setContentLength(pdf.length);
+                response.getOutputStream().write(pdf);
+            }
+            case CSV -> {
+                String csv = csvRenderer.render(data);
+                response.setContentType("text/csv; charset=UTF-8");
+                response.setCharacterEncoding("UTF-8");
+                response.setHeader("Content-Disposition", "attachment; filename=\"" + filename + ".csv\"");
+                response.getWriter().write(csv);
+            }
         }
+    }
+
+    private static String fileSafe(String value) {
+        if (value == null || value.isBlank()) return "export";
+        return value.replaceAll("[^A-Za-z0-9._-]", "_");
     }
 }

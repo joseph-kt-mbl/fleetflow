@@ -99,9 +99,11 @@ Optional<InvoiceExportData> findInvoiceExportData(
     JOIN Customer c ON c.id = s.customerId
     JOIN CustomerContact cc ON cc.customerId = c.id
     WHERE i.id = :invoiceId
+      AND c.tenantId = :tenantId
     ORDER BY cc.primaryContact DESC, cc.name ASC
 """)
 List<CustomerContactExportData> findInvoiceCustomerContacts(
-        @Param("invoiceId") UUID invoiceId
+        @Param("invoiceId") UUID invoiceId,
+        @Param("tenantId") UUID tenantId
 );
 }

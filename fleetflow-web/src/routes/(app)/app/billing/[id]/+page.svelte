@@ -19,6 +19,7 @@
 	import Icon from '#lib/components/ui/Icon.svelte';
 	import ErrorState from '#lib/components/ui/ErrorState.svelte';
 	import Skeleton from '#lib/components/ui/Skeleton.svelte';
+	import Spinner from '#lib/components/ui/Spinner.svelte';
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
 	import Input from '#lib/components/ui/Input.svelte';
@@ -41,14 +42,15 @@
 	}));
 
 	const canPay = $derived(can(session.role, 'invoice:update_payment'));
-	const canExport = $derived(can(session.role, 'invoice:issue'));
+	const canExport = $derived(can(session.role, 'invoice:read'));
 
 	let payOpen = $state(false);
 	let payStatus = $state<PaymentStatus>('UNPAID');
 	let paidAmount = $state('');
 	let payError = $state<unknown>(null);
 	let payFieldError = $state('');
-	let exporting = $state(false);
+	let exporting = $state<'pdf' | 'csv' | null>(null);
+	let exportOpen = $state(false);
 
 	function openPay() {
 		payStatus = invoice.data?.paymentStatus ?? 'UNPAID';
@@ -87,17 +89,18 @@
 		pay.mutate();
 	}
 
-	async function exportCsv() {
+	async function runExport(format: 'pdf' | 'csv') {
 		if (!invoice.data) return;
-		exporting = true;
+		exportOpen = false;
+		exporting = format;
 		try {
-			const { blob, filename } = await exportInvoice(invoice.data.id);
-			download(blob, filename || `invoice-${invoice.data.invoiceNumber}.csv`);
-			toast.success('Invoice exported');
+			const { blob, filename } = await exportInvoice(invoice.data.id, format);
+			download(blob, filename || `invoice-${invoice.data.invoiceNumber}.${format}`);
+			toast.success(`Invoice exported as ${format.toUpperCase()}`);
 		} catch (err) {
 			toast.error(err instanceof Error ? err.message : 'Could not export the invoice');
 		} finally {
-			exporting = false;
+			exporting = null;
 		}
 	}
 
@@ -128,9 +131,65 @@
 			</Button>
 		{/if}
 		{#if canExport}
-			<Button variant="secondary" size="sm" loading={exporting} disabled={exporting} onclick={exportCsv}>
-				<Icon name="download" size={14} /> Export CSV
-			</Button>
+			<div class="relative">
+				<button
+					type="button"
+					class="btn btn-secondary btn-sm"
+					aria-haspopup="menu"
+					aria-expanded={exportOpen}
+					disabled={exporting !== null}
+					onclick={() => (exportOpen = !exportOpen)}
+				>
+					{#if exporting !== null}
+						<Spinner />
+					{:else}
+						<Icon name="download" size={14} />
+					{/if}
+					Export
+					<Icon name="chevronDown" size={12} />
+				</button>
+				{#if exportOpen}
+					<button
+						type="button"
+						class="fixed inset-0 z-10 cursor-default"
+						aria-label="Close export menu"
+						onclick={() => (exportOpen = false)}
+					></button>
+					<div
+						class="absolute right-0 z-20 mt-2 w-64 overflow-hidden rounded-xl border border-navy-200 bg-white p-1.5 shadow-pop"
+						role="menu"
+					>
+						<button
+							type="button"
+							class="flex w-full items-start gap-2.5 rounded-md px-2.5 py-2 text-left hover:bg-navy-50"
+							role="menuitem"
+							onclick={() => runExport('pdf')}
+						>
+							<Icon name="file" size={15} class="mt-0.5 shrink-0 text-brand-600" />
+							<span>
+								<span class="block text-[12.5px] font-semibold text-navy-900">PDF invoice</span>
+								<span class="block text-[11px] text-navy-500">
+									Print-ready document with totals and contacts
+								</span>
+							</span>
+						</button>
+						<button
+							type="button"
+							class="flex w-full items-start gap-2.5 rounded-md px-2.5 py-2 text-left hover:bg-navy-50"
+							role="menuitem"
+							onclick={() => runExport('csv')}
+						>
+							<Icon name="receipt" size={15} class="mt-0.5 shrink-0 text-success-600" />
+							<span>
+								<span class="block text-[12.5px] font-semibold text-navy-900">CSV data</span>
+								<span class="block text-[11px] text-navy-500">
+									Spreadsheet-friendly raw values
+								</span>
+							</span>
+						</button>
+					</div>
+				{/if}
+			</div>
 		{/if}
 	</PageHeader>
 

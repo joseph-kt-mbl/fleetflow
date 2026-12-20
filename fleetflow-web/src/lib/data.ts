@@ -200,7 +200,8 @@ export const createInvoice = (body: {
 }) => api.post<Invoice>('/invoices', body);
 export const updatePayment = (id: string, body: { paymentStatus: PaymentStatus; paidAmount?: number }) =>
 	api.patch<Invoice>(`/invoices/${id}/payment-status`, body);
-export const exportInvoice = (id: string) => downloadBlob(`/export/invoices/${id}`);
+export const exportInvoice = (id: string, format: 'pdf' | 'csv' = 'pdf') =>
+	downloadBlob(`/export/invoices/${id}?format=${format.toUpperCase()}`);
 
 export const getTracking = (shipmentId: string) => api.get<Tracking>(`/shipments/${shipmentId}/tracking`);
 export const updateShipmentStatus = (

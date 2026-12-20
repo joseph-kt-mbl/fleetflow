@@ -2,11 +2,13 @@ package com.fleetflow;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -60,6 +62,17 @@ class FleetFlowEndToEndTest {
         b.method(method, json == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(json));
         HttpResponse<String> r = http.send(b.build(), HttpResponse.BodyHandlers.ofString());
         return new Res(r.statusCode(), r.body());
+    }
+
+    record Bin(int status, byte[] body, String contentType, String disposition) {}
+
+    Bin download(String path, String token) throws Exception {
+        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path));
+        if (token != null) b.header("Authorization", "Bearer " + token);
+        HttpResponse<byte[]> r = http.send(b.GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+        return new Bin(r.statusCode(), r.body(),
+                r.headers().firstValue("Content-Type").orElse(""),
+                r.headers().firstValue("Content-Disposition").orElse(""));
     }
 
     String register(String company) throws Exception {
@@ -146,6 +159,25 @@ class FleetFlowEndToEndTest {
                 "{\"shipmentId\":\"" + shipmentId + "\",\"amount\":10,\"currency\":\"DZD\"}").status());
         assertEquals(200, call("PATCH", "/api/v1/invoices/" + invoice.field("id") + "/payment-status", a,
                 "{\"paymentStatus\":\"PAID\"}").status());
+
+        // --- invoice export: both formats, tenant isolation, unknown format
+        String invoiceId = invoice.field("id");
+        Bin pdf = download("/api/v1/export/invoices/" + invoiceId, a);
+        assertEquals(200, pdf.status());
+        assertTrue(pdf.contentType().startsWith("application/pdf"), pdf.contentType());
+        assertEquals("%PDF-", new String(pdf.body(), 0, 5, StandardCharsets.US_ASCII));
+        assertTrue(pdf.disposition().contains(".pdf"), pdf.disposition());
+
+        Bin csv = download("/api/v1/export/invoices/" + invoiceId + "?format=csv", a);
+        assertEquals(200, csv.status());
+        assertTrue(csv.contentType().startsWith("text/csv"), csv.contentType());
+        String csvText = new String(csv.body(), StandardCharsets.UTF_8);
+        assertTrue(csvText.startsWith("Invoice Number,"), csvText);
+        assertTrue(csvText.contains(invoice.field("invoiceNumber")), csvText);
+        assertTrue(csv.disposition().contains(".csv"), csv.disposition());
+
+        assertEquals(404, download("/api/v1/export/invoices/" + invoiceId, b).status(), "other tenant");
+        assertEquals(400, download("/api/v1/export/invoices/" + invoiceId + "?format=xml", a).status(), "unknown format");
 
         // --- analytics
         assertEquals(200, call("GET", "/api/v1/analytics/shipments", a, null).status());

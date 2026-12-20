@@ -286,8 +286,10 @@ export async function downloadBlob(path: string): Promise<{ blob: Blob; filename
 	if (!res.ok) throw await toApiError(res);
 	const disposition = res.headers.get('Content-Disposition') ?? '';
 	const match = /filename="?([^";]+)"?/i.exec(disposition);
+	const contentType = res.headers.get('Content-Type') ?? '';
+	const extension = contentType.includes('pdf') ? 'pdf' : contentType.includes('csv') ? 'csv' : 'bin';
 	return {
 		blob: await res.blob(),
-		filename: match?.[1] ?? 'fleetflow-export.csv'
+		filename: match?.[1] ?? `fleetflow-export.${extension}`
 	};
 }
