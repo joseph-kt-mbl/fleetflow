@@ -112,7 +112,7 @@ public class InvitationService {
             return existing;
         }).orElseGet(() -> {
             if (r.name() == null || r.name().isBlank()) throw new Errors.BusinessRule("name is required for a new account");
-            emailGuard.assertEmailAvailable(inv.getEmail(), null);
+            emailGuard.assertEmailAvailableForWrite(inv.getEmail(), null);
             return users.save(new AppUser(inv.getEmail(), r.name().trim(), encoder.encode(r.password()), false));
         });
 

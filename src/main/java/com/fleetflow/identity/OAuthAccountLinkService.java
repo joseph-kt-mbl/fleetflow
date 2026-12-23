@@ -91,7 +91,7 @@ public class OAuthAccountLinkService {
         }
         String subject = providerSubject.trim();
         String email = normalizeEmail(providerEmail);
-        emailGuard.assertEmailAvailable(email, user.getId());
+        emailGuard.assertEmailAvailableForWrite(email, user.getId());
 
         OAuthAccount existingForSubject = oauthAccounts.findByProviderAndProviderSubject(provider, subject).orElse(null);
         if (existingForSubject != null) {

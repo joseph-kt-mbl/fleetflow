@@ -75,7 +75,7 @@ public class AuthService {
             }
             return existing;
         }).orElseGet(() -> {
-            emailGuard.assertEmailAvailable(email, null);
+            emailGuard.assertEmailAvailableForWrite(email, null);
             return users.save(new AppUser(email, r.ownerName().trim(), encoder.encode(r.password()), false));
         });
 
@@ -106,7 +106,7 @@ public class AuthService {
                     "An account with this email already exists. Please sign in instead."
             );
         }
-        emailGuard.assertEmailAvailable(email, null);
+        emailGuard.assertEmailAvailableForWrite(email, null);
 
         if (oauthAccounts.findByProviderAndProviderSubject(
                 OAuthProvider.GOOGLE, googleSubject).isPresent()) {

@@ -11,6 +11,7 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 /** Creates the platform administrator from configuration (PLATFORM_ADMIN_EMAIL / PLATFORM_ADMIN_PASSWORD). */
 @Component
@@ -31,11 +32,12 @@ public class PlatformAdminSeeder implements ApplicationRunner {
     }
 
     @Override
+    @Transactional
     public void run(ApplicationArguments args) {
         if (email.isBlank() || password.isBlank()) return;
         String normalized = AuthService.normalizeEmail(email);
         if (users.findByEmail(normalized).isEmpty()) {
-            emailGuard.assertEmailAvailable(normalized, null);
+            emailGuard.assertEmailAvailableForWrite(normalized, null);
             users.save(new AppUser(normalized, "Platform Administrator", encoder.encode(password), true));
             log.info("Platform administrator account created for {}", normalized);
         }
