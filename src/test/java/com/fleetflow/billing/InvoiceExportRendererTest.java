@@ -4,12 +4,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.io.StringReader;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import org.apache.commons.csv.CSVFormat;
+import org.apache.commons.csv.CSVParser;
+import org.apache.commons.csv.CSVRecord;
 import org.junit.jupiter.api.Test;
 import org.openpdf.text.pdf.PdfReader;
 import org.openpdf.text.pdf.parser.PdfTextExtractor;
@@ -89,5 +94,83 @@ class InvoiceExportRendererTest {
         assertTrue(lines[1].contains("\"Bluefin, Inc.\""));
         assertTrue(lines[1].contains("PARTIALLY_PAID"));
         assertFalse(rendered.contains("\n\n"));
+    }
+
+    @Test
+    void csvNeutralizesFormulaInjectionInTextCells() throws Exception {
+        InvoiceExportData data = new InvoiceExportData(
+                UUID.randomUUID(),
+                "=INV-2026-0007",
+                "=HYPERLINK(\"http://evil\",\"click\")",
+                "+cmd|' /C calc'!A0",
+                "-2+3",
+                "@SUM(1,1)",
+                List.of(),
+                "\t=1+1",
+                "@EUR",
+                new BigDecimal("1200.00"),
+                new BigDecimal("200.00"),
+                LocalDate.of(2026, 3, 10),
+                LocalDate.of(2026, 4, 9),
+                "=PARTIAL",
+                Instant.parse("2026-03-10T10:15:30Z")
+        );
+
+        String rendered = csv.render(data);
+        CSVRecord row = parseSingleDataRow(rendered);
+
+        assertEquals("'=INV-2026-0007", row.get("Invoice Number"));
+        assertEquals("'=HYPERLINK(\"http://evil\",\"click\")", row.get("Company"));
+        assertEquals("'+cmd|' /C calc'!A0", row.get("Company Email"));
+        assertEquals("'-2+3", row.get("Company Phone"));
+        assertEquals("'@SUM(1,1)", row.get("Customer"));
+        assertEquals("'\t=1+1", row.get("Shipment Reference"));
+        assertEquals("'@EUR", row.get("Currency"));
+        assertEquals("1200.00", row.get("Amount"));
+        assertEquals("200.00", row.get("Paid Amount"));
+        assertEquals("'=PARTIAL", row.get("Payment Status"));
+
+        // Benign text remains unchanged.
+        InvoiceExportData benign = sample();
+        CSVRecord benignRow = parseSingleDataRow(csv.render(benign));
+        assertEquals("Northline Logistics", benignRow.get("Company"));
+        assertEquals("ops@northline.test", benignRow.get("Company Email"));
+        assertEquals("SHP-000123", benignRow.get("Shipment Reference"));
+    }
+
+    @Test
+    void csvNeutralizesLeadingWhitespaceFormulaInjection() throws Exception {
+        InvoiceExportData data = new InvoiceExportData(
+                UUID.randomUUID(),
+                "INV-2026-0008",
+                " =1+1",
+                "ops@northline.test",
+                "+31 20 555 0100",
+                "Bluefin, Inc.",
+                List.of(),
+                "SHP-1008",
+                "EUR",
+                new BigDecimal("10.00"),
+                new BigDecimal("0.00"),
+                LocalDate.of(2026, 3, 10),
+                LocalDate.of(2026, 4, 9),
+                "UNPAID",
+                Instant.parse("2026-03-10T10:15:30Z")
+        );
+
+        CSVRecord row = parseSingleDataRow(csv.render(data));
+        assertEquals("' =1+1", row.get("Company"));
+    }
+
+    private static CSVRecord parseSingleDataRow(String rendered) throws IOException {
+        try (CSVParser parser = CSVFormat.DEFAULT.builder()
+                .setHeader()
+                .setSkipHeaderRecord(true)
+                .build()
+                .parse(new StringReader(rendered))) {
+            List<CSVRecord> rows = parser.getRecords();
+            assertEquals(1, rows.size());
+            return rows.get(0);
+        }
     }
 }

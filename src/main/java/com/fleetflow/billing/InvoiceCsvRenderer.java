@@ -32,20 +32,35 @@ public class InvoiceCsvRenderer {
         StringWriter out = new StringWriter();
         try (CSVPrinter printer = new CSVPrinter(out, format)) {
             printer.printRecord(
-                    data.invoiceNumber(),
-                    data.companyName(),
-                    data.companyEmail(),
-                    data.companyPhone(),
-                    data.customerName(),
-                    data.shipmentReference(),
-                    data.currency(),
+                    csvSafe(data.invoiceNumber()),
+                    csvSafe(data.companyName()),
+                    csvSafe(data.companyEmail()),
+                    csvSafe(data.companyPhone()),
+                    csvSafe(data.customerName()),
+                    csvSafe(data.shipmentReference()),
+                    csvSafe(data.currency()),
                     data.amount(),
                     data.paidAmount(),
                     data.issueDate(),
                     data.dueDate(),
-                    data.paymentStatus(),
+                    csvSafe(data.paymentStatus()),
                     data.createdAt());
         }
         return out.toString();
+    }
+
+    /**
+     * Prevents spreadsheet formula injection when the CSV is opened in Excel/LibreOffice/Sheets.
+     * Prefixes a single quote to text values whose first non-whitespace character is a formula trigger.
+     */
+    private static String csvSafe(String value) {
+        if (value == null || value.isEmpty()) {
+            return value;
+        }
+        char first = value.stripLeading().isEmpty() ? value.charAt(0) : value.stripLeading().charAt(0);
+        if (first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r') {
+            return "'" + value;
+        }
+        return value;
     }
 }
